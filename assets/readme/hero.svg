@@ -1,0 +1,60 @@
+<svg width="1200" height="300" viewBox="0 0 1200 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arilo — 为 macOS 打造的剪贴板管理器">
+  <title>Arilo — 为 macOS 打造的剪贴板管理器</title>
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E9EDF2"/>
+      <stop offset="1" stop-color="#9AA2AC"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0A84FF"/>
+      <stop offset="1" stop-color="#0A84FF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="frame">
+      <rect x="0" y="0" width="1200" height="300" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="300" fill="#0F1216"/>
+
+    <!-- a mini panel strip, echoing the app's bottom cards -->
+    <g>
+      <rect x="858" y="196" width="106" height="86" rx="14" fill="#1B2027"/>
+      <rect x="858" y="196" width="106" height="14" rx="7" fill="#0A84FF" opacity="0.45"/>
+      <rect x="870" y="226" width="82" height="6" rx="3" fill="#2E3540"/>
+      <rect x="870" y="238" width="58" height="6" rx="3" fill="#272D37"/>
+      <rect x="968" y="196" width="106" height="86" rx="14" fill="#20262E"/>
+      <rect x="968" y="196" width="106" height="14" rx="7" fill="#34C759" opacity="0.4"/>
+      <rect x="980" y="226" width="82" height="6" rx="3" fill="#333B46"/>
+      <rect x="980" y="238" width="64" height="6" rx="3" fill="#2B323C"/>
+      <rect x="1078" y="196" width="106" height="86" rx="14" fill="#262D36"/>
+      <rect x="1078" y="196" width="106" height="14" rx="7" fill="#FF9F0A" opacity="0.4"/>
+      <rect x="1090" y="226" width="82" height="6" rx="3" fill="#384049"/>
+      <rect x="1090" y="238" width="52" height="6" rx="3" fill="#303841"/>
+    </g>
+
+    <!-- the mark, rising from the strip -->
+    <g transform="translate(1000 128) scale(0.95)">
+      <path fill-rule="evenodd" fill="url(#silver)" d="M 0,-98 C 46,-94 92,-56 108,-6 C 118,28 108,66 76,84 C 52,96 24,90 0,78 C -24,90 -52,96 -76,84 C -108,66 -118,28 -108,-6 C -92,-56 -46,-94 0,-98 Z M 44,6 A 44,44 0 1,0 -44,6 A 44,44 0 1,0 44,6 Z"/>
+    </g>
+
+    <!-- wordmark and value -->
+    <text x="72" y="118" font-family="PingFang SC, Helvetica Neue, Arial, sans-serif" font-size="64" font-weight="700" fill="#F5F7FA" letter-spacing="1">Arilo</text>
+    <text x="74" y="160" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="25" fill="#B9C0C9">为 macOS 打造的剪贴板管理器</text>
+    <text x="74" y="196" font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="16.5" fill="#7C838C">记录每一次复制，⇧⌘V 随时取回 · 原生 Go 实现，不依赖 cgo</text>
+
+    <!-- capability chips -->
+    <g font-family="PingFang SC, Hiragino Sans GB, sans-serif" font-size="14.5" fill="#A6ADB6">
+      <rect x="74" y="220" width="128" height="34" rx="17" fill="none" stroke="#2A2F37" stroke-width="1.4"/>
+      <text x="90" y="242">⇧⌘V 呼出面板</text>
+      <rect x="214" y="220" width="140" height="34" rx="17" fill="none" stroke="#2A2F37" stroke-width="1.4"/>
+      <text x="230" y="242">⇧⌘C Arilo Stack</text>
+      <rect x="366" y="220" width="126" height="34" rx="17" fill="none" stroke="#2A2F37" stroke-width="1.4"/>
+      <text x="382" y="242">图片文字识别</text>
+      <rect x="504" y="220" width="96" height="34" rx="17" fill="none" stroke="#2A2F37" stroke-width="1.4"/>
+      <text x="520" y="242">链接预览</text>
+    </g>
+
+    <rect x="72" y="272" width="360" height="4" rx="2" fill="url(#accent)"/>
+  </g>
+</svg>

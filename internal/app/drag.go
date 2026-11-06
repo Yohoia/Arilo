@@ -68,7 +68,7 @@ func (p *panel) dragData(it store.Item) transfer.Data {
 // dragEnded finishes a card's system drag. AppKit gives up a drop on the
 // panel the drag started from, a nonactivating panel, so a card let go on
 // a tab or another card is found here by where it was let go; one let go
-// in another app hides the panel, as Paste's does.
+// in another app hides the panel.
 func (p *panel) dragEnded(id int64) func(transfer.Result) {
 	return func(r transfer.Result) {
 		p.a.keepPanel = false

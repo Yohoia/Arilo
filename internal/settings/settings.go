@@ -11,7 +11,7 @@ import (
 )
 
 // Retention is how long the history keeps copies: the five steps of
-// Paste's slider.
+// the slider.
 type Retention int
 
 const (
@@ -62,7 +62,7 @@ type Shortcuts struct {
 	PlainTextMod  string `json:"plainTextMod"`  // "Shift", "Alt"
 }
 
-// DefaultShortcuts are Paste's.
+// DefaultShortcuts are Arilo's defaults.
 var DefaultShortcuts = Shortcuts{
 	Activate:      "Shift+Cmd+V",
 	PasteStack:    "Shift+Cmd+C",
@@ -95,7 +95,7 @@ type Settings struct {
 	DismissedTips []string `json:"dismissedTips"`
 }
 
-// Default is how Arilo starts, as Paste does.
+// Default is how Arilo starts.
 func Default() Settings {
 	return Settings{
 		ShowInMenuBar:           true,

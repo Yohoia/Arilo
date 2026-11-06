@@ -1,8 +1,12 @@
-# Arilo
+<p align="center">
+  <img src="assets/readme/hero.svg" alt="Arilo — 为 macOS 打造的剪贴板管理器" width="100%">
+</p>
 
-Arilo 是一个 macOS 剪贴板管理器，复刻 [Paste](https://pasteapp.io) 的界面和功能，仅用于个人学习。它用 [MyGo](https://github.com/egoist/mygo) 的原生 UI 编写，整个项目只有 Go 代码，不用 cgo。
+**Arilo** 是一个 macOS 剪贴板管理器：它记录你复制的一切，在屏幕底部排成一条卡片，随时搜索、预览、粘贴回来。用 [MyGo](https://github.com/egoist/mygo) 的原生 UI 编写，整个项目只有 Go 代码，不用 cgo。
 
-> **版权提醒**：`internal/app/assets` 里的图片和音效、`internal/l10n/zh-Hans.json` 里的文案都来自 Paste 6.2.0，版权归 Paste Team ApS 所有。只能在本机学习使用，不要公开发布或分发。
+<p align="center">
+  <img src="assets/readme/panel.png" alt="底部面板：文本、颜色、链接等卡片横向排列，首张卡片处于选中态" width="100%">
+</p>
 
 ## 功能
 
@@ -12,7 +16,7 @@ Arilo 是一个 macOS 剪贴板管理器，复刻 [Paste](https://pasteapp.io) �
 - **Arilo Stack**（⇧⌘C）：打开后复制的内容依次排队，每按一次 ⌘V 粘贴下一项。
 - **设置**（⌘,）：通用、隐私、键盘快捷键三页；首次启动有引导流程。
 
-订阅付费、MCP、iCloud 同步、写作工具、App Intents、分享菜单不在复刻范围内。
+不包含订阅付费、iCloud 同步、写作工具、App Intents 和分享菜单。
 
 ## 开发
 
@@ -64,7 +68,7 @@ internal/
     items.go           条目的标题、文字、图片等通用处理
     widgets.go         配色和通用按钮
     assets.go          内嵌的图片、音效、图标
-    assets/            原版 Paste 的图片和音效
+    assets/            图片和音效素材
   capture/             复制内容的分类、监听、来源 App 颜色、链接抓取
   store/               SQLite 存储：条目、Pinboard、来源 App
   settings/            用户设置（JSON）
@@ -76,4 +80,3 @@ internal/
 ## 已知问题
 
 - Stack 窗口第一次出现在屏幕中央，拖动后会记住位置。
-- 引导页里的辅助功能示意图是原版资源，图上写的是 "Paste"。

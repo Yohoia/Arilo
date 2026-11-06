@@ -11,7 +11,7 @@ func (a *arilo) openAbout() {
 	a.panel.hide()
 	if a.win.about == nil {
 		a.win.about = mygo.NewWindow(mygo.WindowOptions{
-			Title: l10n.T("general.about-paste"), Width: 320, Height: 368,
+			Title: l10n.T("general.about"), Width: 320, Height: 368,
 			TitleBarStyle: mygo.TitleBarHidden, DisableResize: true, DisableMinimize: true, DisableMaximize: true,
 			Content: ui.View(a.aboutView),
 		})
@@ -33,6 +33,6 @@ func (a *arilo) aboutView(c *ui.Context) {
 		ui.Text(c, "Arilo").FontSize(22).Bold().Margin(6, 0, 0, 0)
 		ui.Text(c, l10n.F("general.version-format", "0.1.0")).FontSize(12).TextColor(t.TextMuted)
 		ui.Spacer(c)
-		ui.Text(c, "一个用于学习的 Paste 复刻，使用 MyGo 构建。").FontSize(11).TextColor(t.TextMuted).TextAlign(ui.Center)
+		ui.Text(c, "一个用 Go 编写的 macOS 剪贴板管理器，使用 MyGo 构建。").FontSize(11).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }

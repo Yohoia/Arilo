@@ -79,7 +79,7 @@ func TestClassify(t *testing.T) {
 func TestTextMeta(t *testing.T) {
 	m := TextMeta("The quick brown fox jumps over the lazy dog")
 	if m.Chars != 43 || m.Words != 9 || m.Lines != 1 {
-		t.Errorf("english: %+v, want 43 chars 9 words 1 line (as Paste counts)", m)
+		t.Errorf("english: %+v, want 43 chars 9 words 1 line", m)
 	}
 	m = TextMeta("你好世界\nhello world\n")
 	if m.Chars != 17 || m.Words != 6 || m.Lines != 2 {

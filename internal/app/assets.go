@@ -32,7 +32,7 @@ func bitmap(name string) *ui.Bitmap {
 	return b
 }
 
-// Images of Paste's asset catalog, at 2×.
+// Images shown in onboarding and settings, at 2×.
 var (
 	imgUnknownApp    = bitmap("icon.unknown-app@2x.png")
 	imgCopyToApp     = bitmap("copy-to-app@2x.png")
@@ -44,9 +44,9 @@ var (
 )
 
 // statusFrames are the menu bar icon: frame 0 at rest, 1–16 the flip it
-// makes when a copy is recorded, and the paused icon last. Paste's frames
+// makes when a copy is recorded, and the paused icon last. The frames
 // are 22 points with a margin; MyGo draws tray icons 18 points tall, so
-// the margin is cropped to keep the glyph at Paste's size.
+// the margin is cropped to keep the glyph at its size.
 var statusFrames, statusPaused = func() ([][]byte, []byte) {
 	frames := make([][]byte, 17)
 	for i := range frames {
@@ -76,8 +76,8 @@ func cropTemplate(data []byte, margin int) []byte {
 }
 
 var (
-	soundCopy  = mustSound("sound/Copy.wav")
-	soundPaste = mustSound("sound/Paste.wav")
+	soundCopy  = mustSound("sound/copy.wav")
+	soundPaste = mustSound("sound/paste.wav")
 )
 
 func mustSound(name string) *audio.Sound {

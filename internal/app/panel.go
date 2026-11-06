@@ -13,7 +13,7 @@ import (
 	"arilo/internal/store"
 )
 
-// Geometry of the panel, in points, measured on Paste's.
+// Geometry of the panel, in points.
 const (
 	panelHeight = 332
 	toolbarH    = 64
@@ -202,7 +202,7 @@ func (p *panel) reload() {
 	}()
 }
 
-// parseQuery reads kind words out of a search, as Paste's does: "图片" or
+// parseQuery reads kind words out of a search: "图片" or
 // "image" finds images.
 func parseQuery(s string) store.Query {
 	kinds := map[string]store.Kind{
@@ -311,7 +311,7 @@ func (p *panel) openPendingPreview(c *ui.Context) {
 }
 
 // typeToSearch starts a search with the first letter typed over the
-// panel, as Paste does.
+// panel.
 func (p *panel) typeToSearch(ev ui.InputEvent) bool {
 	if p.searching || ev.Kind != ui.InputText || ev.Mods&(ui.Super|ui.Ctrl) != 0 {
 		return false
@@ -546,7 +546,7 @@ func (p *panel) pin(it store.Item, board int64) {
 func (p *panel) newPinboard(pin *store.Item) {
 	color := len(p.pinboards) % len(store.PinboardColors)
 	if len(p.pinboards) == 0 {
-		color = 5 // Paste's first pinboard is purple
+		color = 5 // a fresh history starts on purple
 	}
 	go func() {
 		ctx := context.Background()

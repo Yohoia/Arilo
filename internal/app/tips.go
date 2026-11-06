@@ -14,8 +14,7 @@ import (
 	"arilo/internal/store"
 )
 
-// A tip is a card before the history that offers to turn something on, as
-// Paste's notification cards do. Closing one hides it for good.
+// A tip is a card before the history that offers to turn something on. Closing one hides it for good.
 type tip struct {
 	id            string
 	title, detail string
@@ -120,7 +119,7 @@ func (p *panel) tipCard(c *ui.Context, t tip) {
 	})
 }
 
-// stripIcons removes the {icon:…} marks of Paste's strings.
+// stripIcons removes the {icon:…} marks from strings.
 func stripIcons(s string) string {
 	for {
 		i := strings.Index(s, "{icon:")

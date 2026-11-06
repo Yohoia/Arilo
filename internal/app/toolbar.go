@@ -200,11 +200,11 @@ func (p *panel) commitBoardRename() {
 }
 
 func (p *panel) moreMenu(m *ui.Menu) {
-	if m.Item(l10n.T("general.about-paste")).Chosen() {
+	if m.Item(l10n.T("general.about")).Chosen() {
 		p.a.openAbout()
 	}
 	m.Separator()
-	if m.Item(l10n.T("settings.shortcuts.activate-paste-stack")).Chosen() {
+	if m.Item(l10n.T("settings.shortcuts.activate-stack")).Chosen() {
 		p.a.openStack()
 	}
 	if m.Item(l10n.T("general.new-text-item")).Shortcut(ui.Super, ui.KeyN).Chosen() {
@@ -215,7 +215,7 @@ func (p *panel) moreMenu(m *ui.Menu) {
 	}
 	m.Separator()
 	paused, until := p.a.core.paused()
-	label := l10n.T("general.action.pause-paste")
+	label := l10n.T("general.action.pause")
 	if paused {
 		label = pausedLabel(until)
 	}
@@ -236,7 +236,7 @@ func (p *panel) moreMenu(m *ui.Menu) {
 		}
 	})
 	m.Separator()
-	if m.Item(l10n.T("general.quit-paste")).Shortcut(ui.Super, ui.KeyQ).Chosen() {
+	if m.Item(l10n.T("general.quit")).Shortcut(ui.Super, ui.KeyQ).Chosen() {
 		mygo.App.Quit()
 	}
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // IconColor returns the color a card's header takes for an app: the most
-// common vivid hue of its icon, as Paste does, or a neutral gray for an
+// common vivid hue of its icon, or a neutral gray for an
 // icon without one.
 func IconColor(icon []byte) string {
 	img, _, err := image.Decode(bytes.NewReader(icon))

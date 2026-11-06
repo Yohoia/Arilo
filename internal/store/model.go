@@ -14,7 +14,7 @@ import (
 	"arilo/internal/macos"
 )
 
-// Kind is what an item holds, as Paste tells them apart.
+// Kind is what an item holds.
 type Kind int
 
 const (
@@ -31,7 +31,7 @@ const (
 const History int64 = 0
 
 // PinboardColors are the eight colors a pinboard can take, in the order
-// its menu shows them (Paste's palette).
+// its menu shows them.
 var PinboardColors = []string{"#DA5648", "#E98D2F", "#EDB232", "#66C263", "#6A9DEE", "#A45DD5", "#E55465", "#848488"}
 
 // Pinboard is a named, colored list of pinned items.

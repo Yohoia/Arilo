@@ -180,7 +180,7 @@ func (p *panel) card(c *ui.Context, i, badge int) {
 }
 
 func (p *panel) header(c *ui.Context, it store.Item, bg string, fg ui.Color, icon *ui.Bitmap) {
-	// The header clips the source app's icon, which Paste draws larger
+	// The header clips the source app's icon, which is drawn larger
 	// than the header and cuts at its edges, whatever margin the icon has.
 	ui.Box(c).Height(headerH).Shrink(0).Background(ui.Hex(bg)).Radius(cardRadius, cardRadius, 0, 0).Clip().Children(func() {
 		right := float32(14)

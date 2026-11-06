@@ -2,7 +2,7 @@ package app
 
 import "github.com/egoist/mygo/ui"
 
-// palette holds the colors of Paste's panel, measured in light and dark.
+// palette holds the panel's colors, measured in light and dark.
 type palette struct {
 	panel, card, cardText, muted ui.Color
 	tab, tabHover, tip, tipText  ui.Color
@@ -47,7 +47,7 @@ func pal(t *ui.Theme) palette {
 	return lightPal
 }
 
-// Colors of Paste's Settings window.
+// Colors of the Settings window.
 type settingsPalette struct{ sidebar, content, group, line, sel ui.Color }
 
 func setPal(t *ui.Theme) settingsPalette {
@@ -81,7 +81,7 @@ func iconButtonPlain(c *ui.Context, icon *ui.SVG, label string) ui.Element {
 	return b
 }
 
-// textButton is a toolbar button showing a word, as Paste's Cancel and
+// textButton is a toolbar button showing a word, like Cancel and
 // Save.
 func textButton(c *ui.Context, label string, col ui.Color, tip string) ui.Element {
 	b := ui.ButtonBase(c.Key(label)).Height(26).PaddingX(8).Radius(6).Label(label).Tooltip(tip).Cursor(ui.CursorPointer)

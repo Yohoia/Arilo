@@ -18,7 +18,7 @@ const styleNonactivatingPanel = 1 << 7
 
 // PlaceAlongBottom moves an NSWindow to the bottom edge of the screen the
 // pointer is on, as wide as the screen and height points tall, over the
-// Dock, as Paste's panel lies. Call it on the main thread, after the
+// Dock. Call it on the main thread, after the
 // window shows: showing a window moves it where AppKit wants it.
 func PlaceAlongBottom(nsWindow uintptr, height float64) {
 	defer enter()()
@@ -80,8 +80,8 @@ const (
 )
 
 // MakeFloatingPalette turns a window into a palette that floats over the
-// windows of every app and every Space, and never takes the keyboard, as
-// Paste's Stack: the user keeps typing, and pasting, in their app while it
+// windows of every app and every Space, and never takes the keyboard:
+// the user keeps typing, and pasting, in their app while it
 // shows; its buttons still take clicks. Call it on the main thread.
 func MakeFloatingPalette(nsWindow uintptr) {
 	defer enter()()

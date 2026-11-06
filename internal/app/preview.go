@@ -18,8 +18,8 @@ import (
 	"arilo/internal/store"
 )
 
-// preview is the bubble that shows an item whole, above its card, as
-// Paste's does when Space is pressed: text to read and select, an image
+// preview is the bubble that shows an item whole, above its card, when
+// Space is pressed: text to read and select, an image
 // to zoom, a file's name and size, a color's values. It is read and
 // changed on the main thread.
 type preview struct {
@@ -53,7 +53,7 @@ func (a *arilo) openPreview(it store.Item) {
 	a.panel.win.Invalidate()
 }
 
-// previewSize is how large a preview of an item is, as Paste's: text
+// previewSize is how large a preview of an item is: text
 // 416×342, an image to its proportions, files wide.
 func previewSize(it store.Item) (int, int) {
 	switch it.Kind {

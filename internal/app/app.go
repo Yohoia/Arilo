@@ -180,7 +180,7 @@ func (a *arilo) togglePause() {
 	}
 }
 
-// pauseDurations are the times Paste's Pause menu offers.
+// pauseDurations are the times the Pause menu offers.
 var pauseDurations = []time.Duration{15 * time.Minute, 30 * time.Minute, time.Hour, 3 * time.Hour, 8 * time.Hour}
 
 func durationLabel(d time.Duration) string {

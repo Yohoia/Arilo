@@ -14,8 +14,7 @@ import (
 	"arilo/internal/settings"
 )
 
-// settingsWin is the Settings window: General, Privacy and Shortcuts, as
-// Paste's, without its Subscription page.
+// settingsWin is the Settings window: General, Privacy and Shortcuts.
 type settingsWin struct {
 	a    *arilo
 	win  *mygo.Window
@@ -473,8 +472,8 @@ var plainMods = []string{"Shift", "Alt"}
 func (sw *settingsWin) shortcuts(c *ui.Context) {
 	sc := &sw.s.Shortcuts
 	group(c, "", func() {
-		sw.shortcutRow(c, "activate", l10n.T("settings.shortcuts.activate-paste"), &sc.Activate)
-		sw.shortcutRow(c, "stack", l10n.T("settings.shortcuts.activate-paste-stack"), &sc.PasteStack)
+		sw.shortcutRow(c, "activate", l10n.T("settings.shortcuts.activate"), &sc.Activate)
+		sw.shortcutRow(c, "stack", l10n.T("settings.shortcuts.activate-stack"), &sc.PasteStack)
 		sw.shortcutRow(c, "next", l10n.T("settings.shortcuts.next-pinboard"), &sc.NextPinboard)
 		sw.shortcutRow(c, "prev", l10n.T("settings.shortcuts.previous-pinboard"), &sc.PrevPinboard)
 	})

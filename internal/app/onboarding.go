@@ -12,7 +12,7 @@ import (
 	"arilo/internal/settings"
 )
 
-// onboarding is the window of the first launch, as Paste's: what Arilo
+// onboarding is the window of the first launch: what Arilo
 // is, its quick setup, and the permission to paste into other apps.
 type onboarding struct {
 	a    *arilo

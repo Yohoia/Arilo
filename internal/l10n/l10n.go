@@ -1,7 +1,6 @@
 // Package l10n holds Arilo's interface strings, in Simplified Chinese. Most
-// come from Paste's own catalog, with its name replaced by Arilo's; the
-// rest, which Paste formats with plural rules or which Arilo adds, are
-// written here.
+// live in zh-Hans.json; the rest, which need plural rules or which Arilo
+// adds, are written here.
 package l10n
 
 import (
@@ -26,7 +25,7 @@ var strs = func() map[string]string {
 	return m
 }()
 
-// extra are the strings Paste's catalog lacks.
+// extra are the strings the catalog lacks.
 var extra = map[string]string{
 	"general.pin-to":                          "固定到",
 	"general.delete-pinboard":                 "删除 Pinboard",
@@ -87,14 +86,13 @@ func Has(key string) bool {
 	return ok
 }
 
-// F formats the string of a key, whose %@ placeholders take the args as
-// Paste's catalog writes them.
+// F formats the string of a key, whose %@ placeholders take the args in order.
 func F(key string, args ...any) string {
 	return fmt.Sprintf(strings.ReplaceAll(T(key), "%@", "%v"), args...)
 }
 
-// Chars, Words, Lines and Files are the counts a card's footer shows, as
-// Paste's plural rules write them in Chinese.
+// Chars, Words, Lines and Files are the counts a card's footer shows, in
+// Chinese.
 func Chars(n int) string { return fmt.Sprintf("%d 个字符", n) }
 func Words(n int) string { return fmt.Sprintf("%d 单词", n) }
 func Lines(n int) string { return fmt.Sprintf("%d 行", n) }

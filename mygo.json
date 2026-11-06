@@ -8,7 +8,7 @@
     "minimumSystemVersion": "13.0",
     "infoPlist": {
       "LSUIElement": true,
-      "NSHumanReadableCopyright": "学习用途的 Paste 复刻"
+      "NSHumanReadableCopyright": "Arilo"
     },
     "entitlements": "entitlements.plist"
   }

@@ -16,7 +16,7 @@ import (
 	"arilo/internal/store"
 )
 
-// stack is Arilo Stack, Paste Stack's twin: while its palette shows,
+// stack is Arilo Stack: while its palette shows,
 // what the user copies piles up in it, and each ⌘V in any app pastes the
 // next item, first copied first (or last first), until it is empty. It is
 // read and changed on the main thread.
@@ -29,7 +29,7 @@ type stack struct {
 	gen    int    // a pending swap after a paste
 }
 
-// Geometry of Paste Stack's palette (its storyboard): 264 wide, a 32-point
+// Geometry of the Stack palette: 264 wide, a 32-point
 // title, rows of 32.
 const (
 	stackW      = 264
@@ -252,7 +252,7 @@ func (s *stack) directionTip() string {
 	return l10n.T("general.stack.fifo")
 }
 
-// directionIcon is Paste's: an up and a down arrow, the order's in full.
+// directionIcon shows the order: an up and a down arrow.
 func (s *stack) directionIcon(c *ui.Context, fg ui.Color) {
 	up, down := fg.Alpha(0.35), fg
 	if s.lifo() {

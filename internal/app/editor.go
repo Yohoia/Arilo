@@ -21,7 +21,7 @@ import (
 	"arilo/internal/store"
 )
 
-// editor is a window editing an item, as Paste's: a text with its formats,
+// editor is a window editing an item: a text with its formats,
 // or an image turned a quarter at a time; or a new text item. It is read
 // and changed on the main thread.
 type editor struct {
