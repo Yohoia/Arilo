@@ -1,0 +1,50 @@
+# ===== 构建 / 分发产物 =====
+/build/
+/dist/
+.mygo/
+*.app/
+*.dmg
+*.pkg
+*.dSYM/
+mygo_windows_*.syso
+
+# ===== Go =====
+*.exe
+*.exe~
+*.test
+*.out
+*.prof
+coverage.*
+# go.work / go.work.sum 视团队约定而定，如需可取消注释
+# go.work
+# go.work.sum
+
+# ===== 本地环境 / 密钥（勿提交）=====
+.env
+.env.*
+*.local
+*.p12
+*.mobileprovision
+
+# ===== 日志 / 缓存 / 临时 =====
+*.log
+tmp/
+.cache/
+
+# ===== 编辑器 / IDE =====
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.history/
+
+# ===== macOS =====
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+.fseventsd
+Icon?

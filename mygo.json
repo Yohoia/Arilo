@@ -1,0 +1,15 @@
+{
+  "name": "Arilo",
+  "identifier": "com.arilo.app",
+  "version": "0.1.0",
+  "out": "build",
+  "macos": {
+    "signingIdentity": "Arilo Local Signing",
+    "minimumSystemVersion": "13.0",
+    "infoPlist": {
+      "LSUIElement": true,
+      "NSHumanReadableCopyright": "学习用途的 Paste 复刻"
+    },
+    "entitlements": "entitlements.plist"
+  }
+}
