@@ -1,16 +1,91 @@
 package app
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/png"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"arilo/internal/capture"
 	"arilo/internal/macos"
 	"arilo/internal/store"
 )
+
+func TestDragSelectionContent(t *testing.T) {
+	p := testPanel(t)
+	ctx := context.Background()
+	var pngData bytes.Buffer
+	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	makeItem := func(kind store.Kind, text string, reps ...macos.Rep) store.Item {
+		t.Helper()
+		it := store.Item{Kind: kind, Text: text, Copied: time.Now(), Checksum: text}
+		id, err := p.a.core.st.Insert(ctx, it, store.Data{Items: []macos.Item{{Reps: reps}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		it.ID = id
+		return it
+	}
+	text := makeItem(store.KindText, "hello", macos.Rep{Type: capture.TypeText, Data: []byte("hello")}, macos.Rep{Type: capture.TypeHTML, Data: []byte("<b>hello</b>")})
+	second := makeItem(store.KindText, "world", macos.Rep{Type: capture.TypeText, Data: []byte("world")})
+	img := makeItem(store.KindImage, "image", macos.Rep{Type: capture.TypePNG, Data: pngData.Bytes()})
+	otherImage := makeItem(store.KindImage, "other image", macos.Rep{Type: capture.TypePNG, Data: pngData.Bytes()})
+	file := store.Item{ID: 99, Kind: store.KindFile, Meta: store.Meta{Paths: []string{filepath.Join(t.TempDir(), "one.txt"), filepath.Join(t.TempDir(), "two.txt")}}}
+
+	t.Run("texts stay joined", func(t *testing.T) {
+		p.items = []store.Item{text, second}
+		p.pickAll()
+		got := p.dragData(text)
+		b, err := got.Read(transfer.Text)
+		if err != nil || string(b) != "hello\nworld" {
+			t.Fatalf("text %q: %v", b, err)
+		}
+	})
+	t.Run("multiple images", func(t *testing.T) {
+		p.items = []store.Item{img, otherImage}
+		p.pickAll()
+		got := p.dragData(img).Items()
+		if len(got) != 2 {
+			t.Fatalf("got %d transfer items, want both images", len(got))
+		}
+		for _, item := range got {
+			b, err := item.Read(transfer.PNG)
+			if err != nil || !bytes.Equal(b, pngData.Bytes()) {
+				t.Fatalf("image lost: %v", err)
+			}
+		}
+	})
+	t.Run("mixed selection retains formats and order", func(t *testing.T) {
+		p.items = []store.Item{text, file, img}
+		p.pickAll()
+		got := p.dragData(file)
+		items := got.Items()
+		if len(items) != 4 {
+			t.Fatalf("got %d transfer items, want text, two files and image", len(items))
+		}
+		b, err := items[0].Read(transfer.HTML)
+		if err != nil || string(b) != "<b>hello</b>" {
+			t.Fatalf("rich text lost: %q %v", b, err)
+		}
+		paths, err := got.Files()
+		if err != nil || !slices.Equal(paths, file.Meta.Paths) {
+			t.Fatalf("files %v: %v", paths, err)
+		}
+		b, err = items[3].Read(transfer.PNG)
+		if err != nil || !bytes.Equal(b, pngData.Bytes()) {
+			t.Fatalf("image lost: %v", err)
+		}
+	})
+}
 
 func TestDragToPinboard(t *testing.T) {
 	ctx := context.Background()

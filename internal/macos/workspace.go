@@ -153,3 +153,67 @@ func BundleInfo(path string) (bundleID, name string, ok bool) {
 	name = strings.TrimSuffix(name, ".app")
 	return bundleID, name, bundleID != ""
 }
+
+// Opener is an app that opens a file or a URL.
+type Opener struct {
+	Name, Path string
+}
+
+// nsURL makes an NSURL of a path (file:) or a URL.
+func nsURL(target string, file bool) id {
+	if file {
+		return send(class("NSURL"), "fileURLWithPath:", nsString(target))
+	}
+	return send(class("NSURL"), "URLWithString:", nsString(target))
+}
+
+// OpenersOf lists the apps that open a file (file is true) or a URL, the
+// default one first, as Finder's "Open With" does. It needs macOS 12.
+func OpenersOf(target string, file bool) []Opener {
+	defer enter()()
+	u := nsURL(target, file)
+	if u == 0 {
+		return nil
+	}
+	ws := send(class("NSWorkspace"), "sharedWorkspace")
+	if !sendBool(ws, "respondsToSelector:", sel("URLsForApplicationsToOpenURL:")) {
+		return nil
+	}
+	def := ""
+	if d := send(ws, "URLForApplicationToOpenURL:", u); d != 0 {
+		def = goString(send(d, "path"))
+	}
+	apps := send(ws, "URLsForApplicationsToOpenURL:", u)
+	fm := send(class("NSFileManager"), "defaultManager")
+	var out []Opener
+	seen := map[string]bool{}
+	for i := uint(0); apps != 0 && i < sendUint(apps, "count"); i++ {
+		p := goString(send(send(apps, "objectAtIndex:", i), "path"))
+		if p == "" || seen[p] {
+			continue
+		}
+		seen[p] = true
+		name := strings.TrimSuffix(goString(send(fm, "displayNameAtPath:", nsString(p))), ".app")
+		o := Opener{Name: name, Path: p}
+		if p == def {
+			out = append([]Opener{o}, out...)
+		} else {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// OpenWith opens a file or a URL in the app at appPath.
+func OpenWith(target string, file bool, appPath string) bool {
+	defer enter()()
+	u := nsURL(target, file)
+	if u == 0 || appPath == "" {
+		return false
+	}
+	ws := send(class("NSWorkspace"), "sharedWorkspace")
+	cfg := send(class("NSWorkspaceOpenConfiguration"), "configuration")
+	send(ws, "openURLs:withApplicationAtURL:configuration:completionHandler:",
+		nsArray(u), send(class("NSURL"), "fileURLWithPath:", nsString(appPath)), cfg, uintptr(0))
+	return true
+}

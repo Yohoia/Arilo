@@ -128,7 +128,11 @@ func (sw *settingsWin) pageTitle() string {
 func (sw *settingsWin) sidebar(c *ui.Context) {
 	sp := setPal(c.Theme())
 	t := c.Theme()
-	ui.Column(c).Width(200).Background(sp.sidebar).Padding(52, 10, 12, 10).Gap(2).DragWindow().Children(func() {
+	ui.Column(c).Width(200).Background(sp.sidebar).Padding(40, 10, 16, 10).Gap(2).DragWindow().Children(func() {
+		ui.Row(c).Padding(4, 10, 20, 10).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Image(c, imgAppIconSmall).Size(40, 40)
+			ui.Text(c, "Arilo").FontSize(18).Bold()
+		})
 		for _, pg := range []struct {
 			id   string
 			icon *ui.SVG
@@ -155,6 +159,8 @@ func (sw *settingsWin) sidebar(c *ui.Context) {
 				sw.page = pg.id
 			}
 		}
+		ui.Spacer(c)
+		ui.Text(c, l10n.F("general.version-format", appVersion())).FontSize(11).TextColor(t.TextMuted).Padding(0, 10)
 	})
 }
 

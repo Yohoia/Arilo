@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"arilo/internal/l10n"
 )
 
 func TestSettingsPages(t *testing.T) {
@@ -23,6 +25,9 @@ func TestSettingsPages(t *testing.T) {
 			tt.Frame()
 			if !tt.HasText(sw.pageTitle()) {
 				t.Errorf("%s: no title %q in %q", pg, sw.pageTitle(), tt.Texts())
+			}
+			if !tt.HasText("Arilo") || !tt.HasText(l10n.F("general.version-format", appVersion())) {
+				t.Errorf("%s: sidebar branding or version missing in %q", pg, tt.Texts())
 			}
 			if out != "" {
 				name := pg

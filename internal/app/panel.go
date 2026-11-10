@@ -10,6 +10,7 @@ import (
 
 	"arilo/internal/l10n"
 	"arilo/internal/macos"
+	"arilo/internal/settings"
 	"arilo/internal/store"
 )
 
@@ -75,6 +76,11 @@ type panel struct {
 
 	thumbs map[int64]*thumb
 	icons  map[string]*ui.Bitmap
+
+	openerCache map[string][]macos.Opener // by file extension or URL scheme
+
+	picked map[int64]bool // other cards chosen with p.sel (select.go)
+	anchor int            // where ⇧ chooses from
 }
 
 // thumb is a card's decoded preview, loaded off the main thread.
@@ -87,6 +93,8 @@ type thumb struct {
 func newPanel(a *arilo) *panel {
 	p := &panel{a: a, thumbs: map[int64]*thumb{}, icons: map[string]*ui.Bitmap{}}
 	p.initHandles()
+	p.openerCache = map[string][]macos.Opener{}
+	p.picked = map[int64]bool{}
 	p.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:             "Arilo",
 		Panel:             true,
@@ -125,7 +133,7 @@ func (p *panel) show() {
 		p.hasTarget = false
 	}
 	p.win.SetContentProtection(!p.a.core.set.Get().ShowDuringScreenSharing)
-	p.sel = 0
+	p.pickOne(0)
 	p.scroll.X = 0
 	p.searching, p.query = false, ""
 	p.refreshTips()
@@ -189,6 +197,11 @@ func (p *panel) reload() {
 			if gen != p.gen {
 				return
 			}
+			focus, hasFocus := p.current()
+			var anchorID int64
+			if p.anchor >= 0 && p.anchor < len(p.items) {
+				anchorID = p.items[p.anchor].ID
+			}
 			p.pinboards, p.items, p.loaded = boards, items, true
 			if p.list != store.History && p.board(p.list) == nil {
 				p.list = store.History
@@ -196,8 +209,20 @@ func (p *panel) reload() {
 				return
 			}
 			p.sel = max(0, min(p.sel, len(p.items)-1))
+			if len(p.picked) > 0 {
+				p.anchor = p.sel
+				for i, it := range p.items {
+					if hasFocus && it.ID == focus.ID {
+						p.sel = i
+					}
+					if it.ID == anchorID {
+						p.anchor = i
+					}
+				}
+			}
 			p.pruneThumbs()
 			p.forgetHandles()
+			p.prunePicked()
 		})
 	}()
 }
@@ -246,7 +271,8 @@ func (p *panel) selectList(id int64) {
 	if p.list == id {
 		return
 	}
-	p.list, p.sel, p.scroll.X = id, 0, 0
+	p.list, p.scroll.X = id, 0
+	p.pickOne(0)
 	p.items, p.loaded = nil, false
 	p.reload()
 }
@@ -322,7 +348,7 @@ func (p *panel) typeToSearch(ev ui.InputEvent) bool {
 	p.searching = true
 	p.query += ev.Text
 	p.searchH.Focus()
-	p.sel = 0
+	p.pickOne(0)
 	p.reload()
 	return true
 }
@@ -332,8 +358,11 @@ func (p *panel) keys(c *ui.Context) {
 	editing := p.renaming != 0 || p.renameBoard != 0
 	if c.Shortcut(0, ui.KeyEscape) && !editing {
 		switch {
+		case len(p.picked) > 0:
+			p.pickNone()
 		case p.query != "":
 			p.query = ""
+			p.pickOne(0)
 			p.reload()
 		case p.searching:
 			p.searching = false
@@ -347,19 +376,30 @@ func (p *panel) keys(c *ui.Context) {
 	}
 	n := len(p.items)
 	if c.Shortcut(0, ui.KeyRight) && p.sel < n-1 {
-		p.sel++
+		p.pickOne(p.sel + 1)
 		p.reveal()
 	}
 	if c.Shortcut(0, ui.KeyLeft) && p.sel > 0 {
-		p.sel--
+		p.pickOne(p.sel - 1)
 		p.reveal()
 	}
+	if c.Shortcut(ui.Shift, ui.KeyRight) && p.sel < n-1 {
+		p.pickRange(p.sel + 1)
+		p.reveal()
+	}
+	if c.Shortcut(ui.Shift, ui.KeyLeft) && p.sel > 0 {
+		p.pickRange(p.sel - 1)
+		p.reveal()
+	}
+	if c.Shortcut(ui.Super, ui.KeyA) {
+		p.pickAll()
+	}
 	if c.Shortcut(0, ui.KeyHome) || c.Shortcut(ui.Super, ui.KeyUp) {
-		p.sel = 0
+		p.pickOne(0)
 		p.reveal()
 	}
 	if c.Shortcut(0, ui.KeyEnd) || c.Shortcut(ui.Super, ui.KeyDown) {
-		p.sel = max(0, n-1)
+		p.pickOne(max(0, n-1))
 		p.reveal()
 	}
 	if c.Shortcut(0, ui.KeyEnter) {
@@ -372,16 +412,22 @@ func (p *panel) keys(c *ui.Context) {
 		p.copySelected(false)
 	}
 	if c.Shortcut(ui.Super, ui.KeyBackspace) || (!p.searching && c.Shortcut(0, ui.KeyBackspace)) {
-		if it, ok := p.current(); ok {
-			p.delete(it)
-		}
+		p.deleteSelection()
 	}
-	if c.Shortcut(ui.Super, ui.KeyR) {
+	if c.Shortcut(ui.Super, ui.KeyR) && !p.multi() {
 		if it, ok := p.current(); ok {
 			p.startRename(it)
 		}
 	}
-	if c.Shortcut(ui.Super, ui.KeyE) {
+	if c.Shortcut(ui.Super, ui.KeyD) && !p.multi() {
+		if it, ok := p.current(); ok {
+			p.duplicate(it)
+		}
+	}
+	if c.Shortcut(ui.Super|ui.Shift|ui.Alt, ui.KeyC) {
+		p.copySelected(true)
+	}
+	if c.Shortcut(ui.Super, ui.KeyE) && !p.multi() {
 		if it, ok := p.current(); ok && editable(it) {
 			p.a.openEditor(it)
 		}
@@ -422,7 +468,7 @@ func (p *panel) keys(c *ui.Context) {
 			}
 			if qm != 0 && c.Shortcut(mods, ui.Key1+ui.Key(i)) {
 				if at := p.firstVisible() + i; at < n {
-					p.sel = at
+					p.pickOne(at)
 					p.pasteSelected(plain)
 				}
 			}
@@ -464,8 +510,8 @@ func (p *panel) reveal() {
 
 // pasteSelected pastes the chosen item into the app the user was in.
 func (p *panel) pasteSelected(plain bool) {
-	it, ok := p.current()
-	if !ok {
+	its := p.selection()
+	if len(its) == 0 {
 		return
 	}
 	p.hide()
@@ -474,22 +520,33 @@ func (p *panel) pasteSelected(plain bool) {
 		if has {
 			macos.Activate(target.PID)
 		}
-		if err := p.a.core.paste(context.Background(), it, plain, nil); err != nil {
+		if err := p.a.core.paste(context.Background(), its, plain, nil); err != nil {
 			log.Print("paste: ", err)
+			return
+		}
+		s := p.a.core.set.Get()
+		if s.PasteTarget == settings.ToActiveApp && !s.NoPastePrompt && !macos.IsTrusted() {
+			name := l10n.T("general.current-app")
+			if has && target.Name != "" {
+				name = target.Name
+			}
+			p.a.askToPasteDirectly(name)
 		}
 	}()
 }
 
 // copySelected puts the chosen item on the clipboard and keeps the panel.
 func (p *panel) copySelected(plain bool) {
-	it, ok := p.current()
-	if !ok {
+	its := p.selection()
+	if len(its) == 0 {
 		return
 	}
 	go func() {
-		if err := p.a.core.write(context.Background(), it, plain); err != nil {
+		if err := p.a.core.writeAll(context.Background(), its, plain); err != nil {
 			log.Print("copy: ", err)
+			return
 		}
+		mygo.RunOnMain(p.a.flashCopied)
 	}()
 	p.hide()
 }
@@ -500,6 +557,25 @@ func (p *panel) delete(it store.Item) {
 			log.Print("delete: ", err)
 		}
 		p.update(p.reload)
+	}()
+}
+
+// duplicate copies an item next to it, as a new copy made now.
+func (p *panel) duplicate(it store.Item) {
+	go func() {
+		id, err := p.a.core.st.Duplicate(context.Background(), it.ID)
+		if err != nil {
+			log.Print("duplicate: ", err)
+			return
+		}
+		p.update(func() {
+			p.reload()
+			// The copy is the newest of the history, or next in its pinboard.
+			if p.list == store.History {
+				p.pickOne(0)
+			}
+			_ = id
+		})
 	}()
 }
 

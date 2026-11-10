@@ -1,12 +1,8 @@
 package app
 
 import (
-	"bytes"
 	"embed"
 	"fmt"
-	"image"
-	"image/draw"
-	"image/png"
 	"log"
 
 	"github.com/egoist/mygo/audio"
@@ -43,37 +39,17 @@ var (
 	imgAXAccessDark  = bitmap("enable-accessibility-access-dark@2x.png")
 )
 
-// statusFrames are the menu bar icon: frame 0 at rest, 1–16 the flip it
-// makes when a copy is recorded, and the paused icon last. The frames
-// are 22 points with a margin; MyGo draws tray icons 18 points tall, so
-// the margin is cropped to keep the glyph at its size.
+// statusFrames use the Arilo Figma template: frame 0 at rest and 1–16
+// during the copy flip. Each 36px Retina canvas contains a 32px template,
+// preserving its 16pt slot when MyGo displays the image at 18pt.
+// The paused template uses the same silhouette at reduced opacity.
 var statusFrames, statusPaused = func() ([][]byte, []byte) {
 	frames := make([][]byte, 17)
 	for i := range frames {
-		frames[i] = cropTemplate(asset(fmt.Sprintf("img/StatusItem-%d@2x.png", i)), 4)
+		frames[i] = asset(fmt.Sprintf("img/StatusItem-%d@2x.png", i))
 	}
-	return frames, cropTemplate(asset("img/StatusItem-paused@2x.png"), 6)
+	return frames, asset("img/StatusItem-paused@2x.png")
 }()
-
-// cropTemplate squares a template image and cuts margin pixels off each
-// side.
-func cropTemplate(data []byte, margin int) []byte {
-	src, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		log.Print("status icon: ", err)
-		return data
-	}
-	b := src.Bounds()
-	side := max(b.Dx(), b.Dy())
-	sq := image.NewNRGBA(image.Rect(0, 0, side, side))
-	draw.Draw(sq, b.Add(image.Pt((side-b.Dx())/2, (side-b.Dy())/2)), src, b.Min, draw.Src)
-	out := sq.SubImage(image.Rect(margin, margin, side-margin, side-margin))
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, out); err != nil {
-		return data
-	}
-	return buf.Bytes()
-}
 
 var (
 	soundCopy  = mustSound("sound/copy.wav")

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -253,31 +254,76 @@ func (c *core) prune() {
 // marks the write as Arilo's own; the item comes to the front of the
 // history, as a copy does.
 func (c *core) write(ctx context.Context, it store.Item, plain bool) error {
-	if err := c.put(ctx, it, plain, capture.TypeItemID); err != nil {
+	return c.writeAll(ctx, []store.Item{it}, plain)
+}
+
+// writeAll puts several items on the pasteboard at once, as a paste of a
+// selection: texts joined by lines, as one text; anything else as items
+// of the pasteboard each. They come to the front of the history in their
+// order, the first newest.
+func (c *core) writeAll(ctx context.Context, its []store.Item, plain bool) error {
+	if len(its) == 0 {
+		return nil
+	}
+	if err := c.put(ctx, its, plain, capture.TypeItemID); err != nil {
 		return err
 	}
-	c.bringToFront(ctx, it.ID, time.Now())
+	now := time.Now()
+	for i := len(its) - 1; i >= 0; i-- {
+		_ = c.st.Touch(ctx, its[i].ID, "", now.Add(time.Duration(len(its)-1-i)*time.Millisecond))
+	}
+	c.changed()
 	return nil
 }
 
 // writeQuiet puts an item on the pasteboard for Arilo Stack: not a copy,
 // so the history stays as it is.
 func (c *core) writeQuiet(ctx context.Context, it store.Item) error {
-	return c.put(ctx, it, c.set.Get().AlwaysPlain, capture.TypeStack)
+	return c.put(ctx, []store.Item{it}, c.set.Get().AlwaysPlain, capture.TypeStack)
 }
 
-func (c *core) put(ctx context.Context, it store.Item, plain bool, mark string) error {
-	data, err := c.st.Data(ctx, it.ID)
-	if err != nil {
-		return err
+// textual reports items that paste as text.
+func textual(it store.Item) bool {
+	return it.Kind == store.KindText || it.Kind == store.KindLink || it.Kind == store.KindColor
+}
+
+func (c *core) put(ctx context.Context, its []store.Item, plain bool, mark string) error {
+	var items []macos.Item
+	allText := true
+	for _, it := range its {
+		allText = allText && textual(it)
 	}
-	items := data.Items
-	if plain && it.Kind != store.KindImage && it.Kind != store.KindFile {
-		text := it.Text
-		if b, ok := firstText(items); ok {
-			text = b
+	if len(its) > 1 && allText {
+		// A selection of texts pastes as one text, a line each.
+		var parts []string
+		for _, it := range its {
+			data, err := c.st.Data(ctx, it.ID)
+			if err != nil {
+				return err
+			}
+			text := it.Text
+			if b, ok := firstText(data.Items); ok {
+				text = b
+			}
+			parts = append(parts, text)
 		}
-		items = []macos.Item{{Reps: []macos.Rep{{Type: capture.TypeText, Data: []byte(text)}}}}
+		items = []macos.Item{{Reps: []macos.Rep{{Type: capture.TypeText, Data: []byte(strings.Join(parts, "\n"))}}}}
+	} else {
+		for _, it := range its {
+			data, err := c.st.Data(ctx, it.ID)
+			if err != nil {
+				return err
+			}
+			got := data.Items
+			if plain && it.Kind != store.KindImage && it.Kind != store.KindFile {
+				text := it.Text
+				if b, ok := firstText(got); ok {
+					text = b
+				}
+				got = []macos.Item{{Reps: []macos.Rep{{Type: capture.TypeText, Data: []byte(text)}}}}
+			}
+			items = append(items, got...)
+		}
 	}
 	if len(items) == 0 {
 		items = []macos.Item{{}}
@@ -285,7 +331,7 @@ func (c *core) put(ctx context.Context, it store.Item, plain bool, mark string) 
 	marked := make([]macos.Item, len(items))
 	copy(marked, items)
 	marked[0].Reps = append(append([]macos.Rep(nil), items[0].Reps...),
-		macos.Rep{Type: mark, Data: []byte(strconv.FormatInt(it.ID, 10))})
+		macos.Rep{Type: mark, Data: []byte(strconv.FormatInt(its[0].ID, 10))})
 	count, err := macos.Write(marked)
 	c.watcher.Seen(count)
 	return err
@@ -300,15 +346,15 @@ func firstText(items []macos.Item) (string, bool) {
 	return "", false
 }
 
-// paste writes an item to the pasteboard and, unless the user pastes to
-// the clipboard only, presses ⌘V in the app they are in once hide has
-// given the keyboard back to it.
-func (c *core) paste(ctx context.Context, it store.Item, plain bool, hide func()) error {
+// paste writes items to the pasteboard and, unless the user pastes to the
+// clipboard only, presses ⌘V in the app they are in once hide has given
+// the keyboard back to it.
+func (c *core) paste(ctx context.Context, its []store.Item, plain bool, hide func()) error {
 	s := c.set.Get()
 	if s.AlwaysPlain {
 		plain = true
 	}
-	if err := c.write(ctx, it, plain); err != nil {
+	if err := c.writeAll(ctx, its, plain); err != nil {
 		return err
 	}
 	if hide != nil {

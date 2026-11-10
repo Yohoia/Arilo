@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arilo — 你复制的一切，都在手边</title>
+<meta name="description" content="Arilo 是为 macOS 打造的剪贴板管理器：记录每一次复制，⇧⌘V 随时取回。原生 Go 编写，数据只存在本机。">
+<style>
+:root{
+  --paper:#F6F2E8;
+  --paper-deep:#EEE8D9;
+  --ink:#1B1610;
+  --ink-2:#6E6455;
+  --ink-3:#7D7466;
+  --line:rgba(27,22,16,.14);
+  --blue:#0A84FF;
+  --dark:#0F1216;
+  --card:#FFFDF8;
+  --radius:14px;
+  --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:auto}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+body{
+  font-family:var(--font);
+  background:var(--paper);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  line-height:1.6;
+}
+::selection{background:var(--blue);color:#fff}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+
+/* ---------- 通用 ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(20px,4vw,48px)}
+.eyebrow{
+  font-size:13px;letter-spacing:.22em;color:var(--ink-2);
+  text-transform:uppercase;font-weight:600;
+}
+.sec{padding-block:clamp(96px,10vw,150px)}
+.sec-title{
+  font-size:clamp(30px,4.4vw,52px);font-weight:700;line-height:1.18;
+  letter-spacing:-.01em;
+}
+.sec-sub{font-size:clamp(15px,1.4vw,18px);color:var(--ink-2);line-height:1.75}
+.line-mask{overflow:hidden;display:block}
+.line-mask>span{display:block;transform:translateY(110%)}
+
+/* ---------- 导航 ---------- */
+.nav{
+  position:fixed;inset:0 0 auto 0;z-index:100;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  background:rgba(246,242,232,.82);
+  border-bottom:1px solid transparent;
+  transition:border-color .3s;
+}
+.nav.scrolled{border-bottom-color:var(--line)}
+.nav-inner{
+  max-width:1240px;margin:0 auto;padding:0 clamp(20px,4vw,48px);
+  height:64px;display:flex;align-items:center;gap:28px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:.01em}
+.brand svg{display:block}
+.nav-links{display:flex;gap:26px;margin-left:auto;font-size:14px;color:var(--ink-2)}
+.nav-links a{transition:color .2s}
+.nav-links a:hover{color:var(--ink)}
+.nav-cta{
+  font-size:14px;font-weight:600;padding:8px 18px;border-radius:99px;
+  border:1.5px solid var(--ink);transition:background .2s,color .2s;
+}
+.nav-cta:hover{background:var(--ink);color:var(--paper)}
+@media(max-width:720px){.nav-links{display:none}}
+
+/* ---------- 按钮 ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:16px;font-weight:600;padding:14px 30px;border-radius:99px;
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .25s,background .2s;
+  will-change:transform;
+}
+.btn:active{transform:scale(.96)}
+.btn-primary{
+  background:var(--blue);color:#fff;
+  box-shadow:0 6px 20px -6px rgba(10,132,255,.55);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 26px -6px rgba(10,132,255,.6)}
+.btn-ghost{color:var(--ink);padding:14px 8px;font-weight:600}
+.btn-ghost:hover{color:var(--blue)}
+
+/* ---------- 键帽 ---------- */
+.key{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:34px;height:34px;padding:0 10px;
+  font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink);
+  background:linear-gradient(180deg,#FFFEFA,#F3EEE2);
+  border:1px solid var(--line);border-bottom-width:2.5px;border-radius:8px;
+  box-shadow:0 1px 0 rgba(27,22,16,.06);
+}
+.key svg{width:1em;height:1em;display:block}
+.key.lg{min-width:52px;height:52px;font-size:22px;border-radius:12px;border-bottom-width:3px}
+.key+.key{margin-left:6px}
+
+/* ---------- 首屏 ---------- */
+.hero{
+  position:relative;min-height:100vh;
+  display:flex;flex-direction:column;justify-content:center;
+  padding-top:110px;overflow:hidden;
+}
+.hero-inner{position:relative;z-index:2}
+.hero-eyebrow{margin-bottom:26px}
+.hero-title{
+  font-size:clamp(44px,8.2vw,108px);
+  font-weight:800;line-height:1.08;letter-spacing:-.015em;
+}
+.hero-title .dot{color:var(--blue)}
+.hero-sub{
+  margin-top:30px;max-width:560px;
+  font-size:clamp(16px,1.5vw,19px);color:var(--ink-2);line-height:1.8;
+}
+.hero-sub .key{transform:translateY(-2px)}
+.hero-actions{margin-top:38px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.hero-keys{
+  position:absolute;z-index:1;
+  right:clamp(20px,6vw,90px);top:clamp(120px,16vh,190px);
+  display:flex;gap:14px;opacity:.9;
+}
+.hero-keys .key{
+  min-width:64px;height:64px;font-size:26px;border-radius:14px;
+  transform:rotate(-4deg);
+  box-shadow:0 3px 0 rgba(27,22,16,.1),0 18px 34px -14px rgba(27,22,16,.28);
+}
+.hero-keys .key:nth-child(2){transform:rotate(3deg) translateY(14px)}
+.hero-keys .key:nth-child(3){transform:rotate(-2deg) translateY(4px);color:var(--blue)}
+@media(max-width:900px){.hero-keys{display:none}}
+
+/* 卡片带 */
+.strip{
+  position:relative;z-index:3;
+  margin-top:clamp(48px,7vh,84px);
+  width:100vw;margin-left:calc(50% - 50vw);
+  overflow:visible;
+}
+.strip-track{
+  display:flex;gap:22px;
+  padding:24px 0 34px;
+  width:max-content;
+  will-change:transform;
+}
+.card{
+  width:238px;flex:none;background:var(--card);
+  border-radius:var(--radius);
+  box-shadow:0 1px 2px rgba(27,22,16,.07),0 16px 34px -18px rgba(27,22,16,.3);
+  overflow:hidden;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s;
+}
+.card:hover{transform:translateY(-6px) rotate(0deg)!important;box-shadow:0 2px 3px rgba(27,22,16,.08),0 24px 44px -18px rgba(27,22,16,.36)}
+.card:nth-child(odd){transform:rotate(-1.4deg)}
+.card:nth-child(even){transform:rotate(1.2deg)}
+.card-bar{height:7px}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px 8px;font-size:12px;color:var(--ink-3);
+}
+.card-kind{font-weight:600;color:var(--ink-2)}
+.card-body{padding:2px 14px 12px;font-size:13.5px;line-height:1.65;min-height:88px}
+.card-foot{
+  padding:9px 14px;border-top:1px solid var(--line);
+  font-size:11.5px;color:var(--ink-2);
+}
+.card .mono{font-family:var(--mono)}
+.card-colorchip{
+  height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-family:var(--mono);font-size:14px;font-weight:600;
+}
+.card-linktitle{font-weight:700;font-size:13px;line-height:1.4;margin-bottom:4px}
+.card-linkdesc{color:var(--ink-2);font-size:12.5px}
+.card-img{
+  height:64px;border-radius:8px;
+  background:
+    radial-gradient(circle at 30% 30%,#FFD60A 0 18%,transparent 19%),
+    linear-gradient(160deg,#8EC5FC 0%,#5E8DB8 55%,#3C5A76 100%);
+  position:relative;
+}
+.card-img::after{
+  content:"OCR · 已识别文字";position:absolute;left:8px;bottom:6px;
+  font-size:10px;color:#fff;background:rgba(15,18,22,.55);
+  padding:2px 7px;border-radius:99px;backdrop-filter:blur(4px);
+}
+.card-fileicon{
+  width:34px;height:40px;border-radius:7px;background:var(--paper-deep);
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:10px;color:var(--ink-2);font-weight:700;
+}
+.strip-fade{
+  pointer-events:none;position:absolute;inset:0;z-index:4;
+  background:linear-gradient(90deg,var(--paper) 0%,transparent 6%,transparent 94%,var(--paper) 100%);
+}
+.scroll-hint{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+  font-size:12px;letter-spacing:.18em;color:var(--ink-2);z-index:5;
+  display:none;flex-direction:column;align-items:center;gap:8px;
+}
+@media(max-width:899px){.scroll-hint{display:flex}}
+.scroll-hint::after{
+  content:"";width:1px;height:34px;background:var(--ink-3);
+  animation:hint 1.8s ease-in-out infinite;transform-origin:top;
+}
+@keyframes hint{0%,100%{transform:scaleY(.3);opacity:.4}50%{transform:scaleY(1);opacity:1}}
+
+/* ---------- 区块 2：复制即收藏 ---------- */
+.collect{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(40px,6vw,90px);align-items:start}
+.collect-copy .sec-sub{margin-top:26px}
+.collect-points{margin-top:38px;display:grid;gap:0}
+.collect-point{
+  display:flex;gap:16px;padding:18px 0;border-top:1px solid var(--line);
+}
+.collect-point:last-child{border-bottom:1px solid var(--line)}
+.collect-point b{font-size:16px;display:block;margin-bottom:2px}
+.collect-point p{font-size:14.5px;color:var(--ink-2);line-height:1.7}
+.point-dot{
+  flex:none;width:10px;height:10px;border-radius:3px;margin-top:8px;
+}
+.collect-stage{position:relative;padding-top:30px}
+.stage-card{position:relative;width:min(100%,300px)}
+.stage-card.c2{margin:-40px 0 0 auto;width:min(100%,320px);z-index:2}
+.stage-card.c3{margin:-46px auto 0 8%;width:min(100%,240px);z-index:3}
+@media(max-width:900px){
+  .collect{grid-template-columns:1fr}
+  .stage-card{margin-left:auto;margin-right:auto}
+  .stage-card.c3{margin-left:auto}
+}
+
+/* ---------- 区块 3：取回只要一次按键（通栏标题+双列台账） ---------- */
+.retrieve-head{max-width:620px;margin:0 auto clamp(44px,5vw,64px);text-align:center}
+.retrieve-head .sec-sub{margin-top:22px}
+.ledger{border-top:1px solid var(--line)}
+.ledger-2col{display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(32px,4vw,64px)}
+@media(max-width:800px){.ledger-2col{grid-template-columns:1fr}}
+.ledger-row{
+  display:flex;align-items:baseline;gap:22px;
+  padding:24px 6px;border-bottom:1px solid var(--line);
+  border-radius:10px;transition:background .25s;
+}
+.ledger-row:hover{background:rgba(27,22,16,.045)}
+.ledger-keys{flex:none;width:150px}
+.ledger-row b{font-size:17px;display:block}
+.ledger-row p{font-size:14.5px;color:var(--ink-2);margin-top:3px;line-height:1.7}
+@media(max-width:900px){
+  .ledger-keys{width:118px}
+}
+
+/* ---------- 区块 4：Arilo Stack ---------- */
+.stack-sec{background:var(--dark);color:#F5F7FA;border-radius:clamp(24px,4vw,48px);margin:0 clamp(12px,2.5vw,36px)}
+.stack-sec .wrap{padding-block:clamp(90px,9vw,140px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,6vw,90px);align-items:center}
+.stack-sec .eyebrow{color:#8B93A0}
+.stack-sec .sec-sub{color:#AEB6C2}
+.stack-sec .sec-sub .key{
+  background:#1E242C;border-color:#333B46;color:#E8ECF1;
+  box-shadow:0 1px 0 rgba(0,0,0,.4);
+}
+.stack-dir{margin-top:30px;display:flex;gap:12px}
+.dir-chip{
+  font-size:13px;font-weight:600;padding:8px 16px;border-radius:99px;
+  border:1px solid #333B46;color:#8B93A0;
+}
+.dir-chip.on{border-color:var(--blue);color:#fff;background:rgba(10,132,255,.16)}
+.palette{
+  width:264px;margin:0 auto;background:rgba(28,33,41,.72);
+  border:1px solid #333B46;border-radius:16px;overflow:hidden;
+  box-shadow:0 30px 70px -20px rgba(0,0,0,.6);
+  backdrop-filter:blur(20px);
+}
+.palette-title{
+  height:38px;display:flex;align-items:center;justify-content:center;
+  font-size:12.5px;font-weight:600;color:#C7CED8;border-bottom:1px solid #2A313B;
+  position:relative;
+}
+.palette-title .pm{
+  position:absolute;top:11px;width:16px;height:16px;border-radius:99px;
+  display:flex;align-items:center;justify-content:center;font-size:10px;
+}
+.palette-title .pm.close{left:12px;background:#3A424D;color:#0F1216}
+.palette-title .pm.dir{right:12px;color:#8B93A0;font-size:13px;background:none}
+.palette-body{padding:8px}
+.stack-row{
+  display:flex;align-items:center;gap:10px;
+  height:36px;padding:0 10px;border-radius:8px;
+  font-size:12.5px;color:#C7CED8;
+  transition:background .35s,color .35s;
+}
+.stack-row .g{flex:none;width:18px;text-align:center;font-size:13px;opacity:.75}
+.stack-row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stack-row.next{background:var(--blue);color:#fff;font-weight:600}
+.palette-foot{
+  padding:10px 14px;border-top:1px solid #2A313B;
+  font-family:var(--mono);font-size:11px;color:#8B93A0;
+  display:flex;justify-content:space-between;
+}
+.palette-foot .paste-count{color:#fff}
+@media(max-width:900px){
+  .stack-sec .wrap{grid-template-columns:1fr}
+}
+
+/* ---------- 区块 5：隐私与安静 ---------- */
+.privacy{max-width:760px;margin:0 auto}
+.privacy .sec-title{text-align:center}
+.privacy .sec-sub{text-align:center;margin:22px auto 0;max-width:520px}
+.privacy-list{margin-top:56px}
+.privacy-item{
+  display:flex;gap:18px;align-items:baseline;
+  padding:22px 14px;border-radius:12px;transition:background .25s;
+}
+.privacy-item:hover{background:rgba(27,22,16,.045)}
+.privacy-item .no{
+  flex:none;font-family:var(--mono);font-size:12px;color:var(--ink-3);width:26px;
+}
+.privacy-item b{font-size:16.5px}
+.privacy-item p{font-size:14.5px;color:var(--ink-2);margin-top:2px;line-height:1.7}
+
+/* ---------- 区块 6：快捷键台账 ---------- */
+.keys-grid{
+  margin-top:56px;display:grid;
+  grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;
+}
+.key-cell{
+  background:var(--paper);padding:26px 26px 24px;
+  transition:background .25s;
+}
+.key-cell:hover{background:var(--card)}
+.key-cell .keys{margin-bottom:14px;min-height:34px}
+.key-cell b{font-size:15.5px;display:block}
+.key-cell p{font-size:13.5px;color:var(--ink-2);margin-top:3px;line-height:1.6}
+.keys-note{margin-top:26px;font-size:14px;color:var(--ink-2);text-align:center}
+@media(max-width:1000px){.keys-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.keys-grid{grid-template-columns:1fr}}
+
+/* ---------- 区块 7：规格 ---------- */
+.specs-grid{
+  margin-top:56px;display:grid;grid-template-columns:1fr 1fr;
+  column-gap:clamp(40px,6vw,90px);
+  border-top:1px solid var(--line);
+}
+.spec-row{
+  display:flex;justify-content:space-between;align-items:baseline;gap:20px;
+  padding:20px 0;border-bottom:1px solid var(--line);
+}
+.spec-row .k{font-size:14px;color:var(--ink-2)}
+.spec-row .v{font-size:15.5px;font-weight:600;text-align:right}
+@media(max-width:700px){.specs-grid{grid-template-columns:1fr}}
+
+/* ---------- 结尾 CTA ---------- */
+.cta-sec{padding-block:clamp(90px,9vw,140px)}
+.terminal{
+  background:var(--dark);color:#E8ECF1;
+  border-radius:clamp(20px,3vw,32px);
+  padding:clamp(40px,6vw,80px) clamp(28px,5vw,72px);
+  position:relative;overflow:hidden;
+  box-shadow:0 40px 90px -30px rgba(15,18,22,.5);
+}
+.terminal::before{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(600px 300px at 85% -10%,rgba(10,132,255,.22),transparent 60%);
+  pointer-events:none;
+}
+.term-dots{display:flex;gap:7px;margin-bottom:34px}
+.term-dots i{width:11px;height:11px;border-radius:99px;background:#3A424D}
+.term-dots i:first-child{background:#DA5648}
+.term-dots i:nth-child(2){background:#EDB232}
+.term-dots i:nth-child(3){background:#66C263}
+.term-line{
+  font-family:var(--mono);font-size:clamp(15px,1.8vw,19px);line-height:2.1;
+  color:#8B93A0;
+}
+.term-line .prompt{color:var(--blue)}
+.term-line .cmd{color:#F5F7FA}
+.term-line .out{color:#C7CED8}
+.cta-actions{margin-top:44px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.cta-note{font-size:13.5px;color:#8B93A0}
+
+/* ---------- 页脚 ---------- */
+.footer{padding:clamp(70px,8vw,110px) 0 46px;overflow:hidden}
+.footer-mark{
+  font-size:clamp(90px,17vw,240px);font-weight:800;line-height:.95;
+  letter-spacing:-.02em;color:var(--ink);
+  text-align:center;user-select:none;
+  display:flex;align-items:center;justify-content:center;gap:clamp(12px,2vw,28px);
+}
+.footer-mark img{flex:none;width:.58em;height:.58em;transform:translateY(.05em)}
+.footer-tag{
+  text-align:center;color:var(--ink-2);font-size:15px;margin-top:18px;
+}
+.footer-bottom{
+  margin-top:clamp(50px,6vw,80px);padding-top:24px;border-top:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+  font-size:13px;color:var(--ink-3);
+}
+.footer-bottom .links{display:flex;gap:22px}
+.footer-bottom a:hover{color:var(--ink)}
+
+/* ---------- 出场初始态（JS 会接管；无 JS 时保持可见） ---------- */
+.js .reveal{opacity:0;transform:translateY(36px)}
+.js .rise-line>span{transform:translateY(110%)}
+@media(prefers-reduced-motion:reduce){
+  .js .reveal{opacity:1;transform:none}
+  .js .rise-line>span{transform:none}
+  .scroll-hint::after{animation:none}
+}
+</style>
+</head>
+<body>
+<script>document.body.classList.add('js')</script>
+<!-- 键帽图标：⌘/←/→ 来自 Lucide（ISC），⇧ 来自 Bootstrap Icons（MIT），以 symbol 复用 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-cmd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>
+  </symbol>
+  <symbol id="ic-shift" viewBox="0 0 16 16" fill="currentColor">
+    <path d="M7.27 2.047a1 1 0 0 1 1.46 0l6.345 6.77c.6.638.146 1.683-.73 1.683H11.5v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-3H1.654C.78 10.5.326 9.455.924 8.816zM14.346 9.5 8 2.731 1.654 9.5H4.5a1 1 0 0 1 1 1v3h5v-3a1 1 0 0 1 1-1z"/>
+  </symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+  </symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+  </symbol>
+</svg>
+
+<!-- 导航 -->
+<nav class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="Arilo 首页">
+      <img src="arilo-symbol-ink.svg" alt="" width="24" height="24" style="display:block">
+      Arilo
+    </a>
+    <div class="nav-links">
+      <a href="#collect">功能</a>
+      <a href="#stack">Stack</a>
+      <a href="#shortcuts">快捷键</a>
+      <a href="#specs">规格</a>
+    </div>
+    <a class="nav-cta" href="#download">下载</a>
+  </div>
+</nav>
+
+<!-- 首屏 -->
+<header class="hero" id="top">
+  <div class="hero-keys" aria-hidden="true">
+    <span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">V</span>
+  </div>
+  <div class="wrap hero-inner">
+    <p class="eyebrow hero-eyebrow reveal">macOS 剪贴板管理器</p>
+    <h1 class="hero-title">
+      <span class="line-mask rise-line"><span>你复制的一切，</span></span>
+      <span class="line-mask rise-line"><span>都在手边<span class="dot">。</span></span></span>
+    </h1>
+    <p class="hero-sub reveal">
+      Arilo 记录每一次复制，排成屏幕底部的一条卡片。
+      按下 <span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">V</span> 随时取回——
+      原生 Go 编写，没有账号，没有云同步，数据只在这台 Mac 上。
+    </p>
+    <div class="hero-actions reveal">
+      <a class="btn btn-primary" href="#download">下载 Arilo</a>
+      <a class="btn-ghost" href="#collect">看看它做什么 →</a>
+    </div>
+  </div>
+
+  <!-- 卡片带：首屏主角 -->
+  <div class="strip" aria-label="Arilo 底部面板卡片示意">
+    <div class="strip-track" id="stripTrack">
+      <div class="card">
+        <div class="card-bar" style="background:#6A9DEE"></div>
+        <div class="card-head"><span class="card-kind">文本</span><span>现在</span></div>
+        <div class="card-body">床前明月光，疑是地上霜。举头望明月，低头思故乡。</div>
+        <div class="card-foot">20 字 · 来自备忘录</div>
+      </div>
+      <div class="card">
+        <div class="card-bar" style="background:#66C263"></div>
+        <div class="card-head"><span class="card-kind">颜色</span><span>1 分钟前</span></div>
+        <div class="card-body"><div class="card-colorchip" style="background:#0A84FF">#0A84FF</div></div>
+        <div class="card-foot">已识别为颜色值</div>
+      </div>
+      <div class="card">
+        <div class="card-bar" style="background:#E98D2F"></div>
+        <div class="card-head"><span class="card-kind">链接</span><span>3 分钟前</span></div>
+        <div class="card-body">
+          <div class="card-linktitle">GitHub · egoist/mygo</div>
+          <div class="card-linkdesc">Develop desktop apps with native UI or web frontend in Go</div>
+        </div>
+        <div class="card-foot">已抓取网页预览</div>
+      </div>
+      <div class="card">
+        <div class="card-bar" style="background:#A45DD5"></div>
+        <div class="card-head"><span class="card-kind">图片</span><span>8 分钟前</span></div>
+        <div class="card-body"><div class="card-img"></div></div>
+        <div class="card-foot">2160 × 1440 · 可搜索图中文字</div>
+      </div>
+      <div class="card">
+        <div class="card-bar" style="background:#EDB232"></div>
+        <div class="card-head"><span class="card-kind">文件</span><span>12 分钟前</span></div>
+        <div class="card-body" style="display:flex;align-items:center;gap:12px">
+          <div class="card-fileicon">DMG</div>
+          <div><b style="font-size:13px">arilo-0.1.0.dmg</b><br><span style="color:var(--ink-2);font-size:12px">18.2 MB</span></div>
+        </div>
+        <div class="card-foot">来自 Finder</div>
+      </div>
+      <div class="card">
+        <div class="card-bar" style="background:#DA5648"></div>
+        <div class="card-head"><span class="card-kind">文本</span><span>26 分钟前</span></div>
+        <div class="card-body">会议纪要：周四前定稿落地页视觉，快捷键台账放进官网……</div>
+        <div class="card-foot">42 字 · 3 行</div>
+      </div>
+    </div>
+    <div class="strip-fade"></div>
+  </div>
+</header>
+
+<main>
+<!-- 区块 2：复制即收藏 -->
+<section class="sec" id="collect">
+  <div class="wrap collect">
+    <div class="collect-copy">
+      <p class="eyebrow reveal">记录</p>
+      <h2 class="sec-title" style="margin-top:20px">
+        <span class="line-mask rise-line"><span>每一次复制，</span></span>
+        <span class="line-mask rise-line"><span>都变成一张卡片</span></span>
+      </h2>
+      <p class="sec-sub reveal">
+        文本、链接、图片、文件、颜色——Arilo 认得你复制的是什么。
+        颜色值直接变成色卡，链接在后台抓回标题和预览，图片交给 Vision 识别文字。
+        复制过的内容按指纹去重，同一段话不会占两个位置。
+      </p>
+      <div class="collect-points">
+        <div class="collect-point reveal">
+          <span class="point-dot" style="background:#6A9DEE"></span>
+          <div><b>认得来源</b><p>每张卡片记住它来自哪个 App，顶条的颜色取自那个 App 的图标。</p></div>
+        </div>
+        <div class="collect-point reveal">
+          <span class="point-dot" style="background:#66C263"></span>
+          <div><b>搜得到图中文字</b><p>截图里的文字经 Vision OCR 识别后进入搜索索引，回头一搜就有。</p></div>
+        </div>
+        <div class="collect-point reveal">
+          <span class="point-dot" style="background:#E98D2F"></span>
+          <div><b>固定的进 Pinboard</b><p>常用内容拖进八个颜色的 Pinboard，⌘← ⌘→ 在看板之间切换。</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="collect-stage">
+      <div class="card stage-card c1">
+        <div class="card-bar" style="background:#6A9DEE"></div>
+        <div class="card-head"><span class="card-kind">链接</span><span>刚刚</span></div>
+        <div class="card-body">
+          <div class="card-linktitle">Arilo — 原生 Go 编写的 macOS 剪贴板管理器</div>
+          <div class="card-linkdesc">记录每一次复制，⇧⌘V 随时取回</div>
+        </div>
+        <div class="card-foot">github.com · 已抓取预览</div>
+      </div>
+      <div class="card stage-card c2">
+        <div class="card-bar" style="background:#A45DD5"></div>
+        <div class="card-head"><span class="card-kind">图片</span><span>2 分钟前</span></div>
+        <div class="card-body"><div class="card-img"></div></div>
+        <div class="card-foot">截图 · OCR 已识别 86 字</div>
+      </div>
+      <div class="card stage-card c3">
+        <div class="card-bar" style="background:#66C263"></div>
+        <div class="card-head"><span class="card-kind">颜色</span><span>5 分钟前</span></div>
+        <div class="card-body"><div class="card-colorchip" style="background:#DA5648">#DA5648</div></div>
+        <div class="card-foot">rgb(218, 86, 72)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 区块 3：取回只要一次按键 -->
+<section class="sec" id="retrieve">
+  <div class="wrap">
+    <div class="retrieve-head">
+      <p class="eyebrow reveal">取回</p>
+      <h2 class="sec-title" style="margin-top:20px">
+        <span class="line-mask rise-line"><span>取回，只要一次按键</span></span>
+      </h2>
+      <p class="sec-sub reveal">
+        面板为键盘而生：手不离键，看中的内容就已经在你正在用的 App 里。
+        当然也支持鼠标——拖动、右键、多选，一个不少。
+      </p>
+    </div>
+    <div class="ledger ledger-2col">
+      <div class="ledger-row reveal">
+        <div class="ledger-keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">1</span><span style="color:var(--ink-3);font-size:12px;margin-left:6px">… 9</span></div>
+        <div><b>快速粘贴</b><p>面板开着时，按住 ⌘ 加数字键，直接粘贴对应位置的卡片。</p></div>
+      </div>
+      <div class="ledger-row reveal">
+        <div class="ledger-keys"><span class="key">空格</span></div>
+        <div><b>预览</b><p>长文、大图、链接内容，按一下空格看全，再按一下收起。</p></div>
+      </div>
+      <div class="ledger-row reveal">
+        <div class="ledger-keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">E</span></div>
+        <div><b>编辑</b><p>改几个字再粘贴，不用先贴到别处改完再复制一遍。</p></div>
+      </div>
+      <div class="ledger-row reveal">
+        <div class="ledger-keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">点选</span></div>
+        <div><b>多选与批量</b><p>⌘ 点选、⇧ 范围选、⌘A 全选；批量复制、粘贴、删除或固定。纯文本多选按行合并，混合内容拖出时逐项保留格式。</p></div>
+      </div>
+      <div class="ledger-row reveal">
+        <div class="ledger-keys"><span class="key">拖出</span></div>
+        <div><b>拖到任何 App</b><p>卡片直接拖进文稿、聊天窗或桌面，目标 App 决定接收哪种格式。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 区块 4：Arilo Stack -->
+<section class="stack-sec" id="stack">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow reveal">Arilo Stack</p>
+      <h2 class="sec-title" style="margin-top:20px">
+        <span class="line-mask rise-line"><span>复制，排队；</span></span>
+        <span class="line-mask rise-line"><span>粘贴，依次。</span></span>
+      </h2>
+      <p class="sec-sub reveal" style="margin-top:26px">
+        按 <span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">C</span> 打开 Stack，
+        之后复制的内容依次排队。回到目标 App，每按一次
+        <span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">V</span>，粘贴下一项——
+        填表、摘录、跨文档搬内容，不用再来回切换窗口。
+      </p>
+      <div class="stack-dir reveal">
+        <span class="dir-chip on">先进先出 FIFO</span>
+        <span class="dir-chip">后进先出 LIFO</span>
+      </div>
+    </div>
+    <div class="palette reveal" role="img" aria-label="Arilo Stack 浮动面板演示：队列中的项目被依次粘贴">
+      <div class="palette-title">
+        <span class="pm close">✕</span>粘贴 Stack<span class="pm dir">⇅</span>
+      </div>
+      <div class="palette-body" id="stackRows">
+        <div class="stack-row"><span class="g">¶</span><span class="t">收货地址：浦东新区世纪大道 1 号</span></div>
+        <div class="stack-row"><span class="g">¶</span><span class="t">联系人：林小姐 138-0000-0000</span></div>
+        <div class="stack-row"><span class="g">¶</span><span class="t">发票抬头：阿狸洛工作室</span></div>
+        <div class="stack-row"><span class="g">¶</span><span class="t">备注：工作日白天配送</span></div>
+      </div>
+      <div class="palette-foot">
+        <span>⌘V 依次粘贴</span><span class="paste-count" id="pasteCount">队列 4 项</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 区块 5：隐私与安静 -->
+<section class="sec" id="privacy">
+  <div class="wrap privacy">
+    <p class="eyebrow reveal" style="text-align:center">隐私</p>
+    <h2 class="sec-title" style="margin-top:20px">
+      <span class="line-mask rise-line"><span>安静地待在菜单栏，</span></span>
+      <span class="line-mask rise-line"><span>哪儿也不去</span></span>
+    </h2>
+    <p class="sec-sub reveal">剪贴板是最私密的角落之一。Arilo 的设计从第一天起就按这个前提做。</p>
+    <div class="privacy-list">
+      <div class="privacy-item reveal">
+        <span class="no">01</span>
+        <div><b>数据只在本机</b><p>所有历史存放在本机 SQLite 数据库里。没有账号，没有云同步，没有任何上传。</p></div>
+      </div>
+      <div class="privacy-item reveal">
+        <span class="no">02</span>
+        <div><b>秘密不进门</b><p>密码管理器、钥匙串标记为机密的内容，以及其他 App 声明的临时内容，默认直接忽略。任何 App 都可以加进忽略名单。</p></div>
+      </div>
+      <div class="privacy-item reveal">
+        <span class="no">03</span>
+        <div><b>想停就停</b><p>菜单栏里一键暂停记录 15 分钟、1 小时，或直到你亲手恢复。</p></div>
+      </div>
+      <div class="privacy-item reveal">
+        <span class="no">04</span>
+        <div><b>共享屏幕时隐去</b><p>开会投屏时可以选择让面板对屏幕共享不可见，历史只属于你。</p></div>
+      </div>
+      <div class="privacy-item reveal">
+        <span class="no">05</span>
+        <div><b>保留多久你说了算</b><p>历史保留期从 1 天到永久五档可调，到期自动清理，Pinboard 里的内容不受影响。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 区块 6：快捷键台账 -->
+<section class="sec" id="shortcuts" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow reveal">快捷键</p>
+    <h2 class="sec-title" style="margin-top:20px">
+      <span class="line-mask rise-line"><span>每个动作，</span></span>
+      <span class="line-mask rise-line"><span>都有一枚按键</span></span>
+    </h2>
+    <div class="keys-grid">
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">V</span></div>
+        <b>呼出面板</b><p>全局快捷键，在任何 App 里唤出底部卡片面板。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">C</span></div>
+        <b>Arilo Stack</b><p>打开排队粘贴，复制的内容依次等待 ⌘V。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">1</span><span style="color:var(--ink-3);font-size:13px;margin:0 4px">…</span><span class="key">9</span></div>
+        <b>快速粘贴</b><p>按住 ⌘ 加数字，粘贴对应位置的卡片。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key">空格</span></div>
+        <b>预览</b><p>看全长文、大图和链接内容，再按一下收起。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">E</span></div>
+        <b>编辑</b><p>就地修改文本条目，改完直接粘贴。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key">N</span></div>
+        <b>新建文本项</b><p>不复制也能直接写一条进历史。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Command"><use href="#ic-cmd"/></svg></span><span class="key"><svg role="img" aria-label="左"><use href="#ic-left"/></svg></span><span class="key"><svg role="img" aria-label="右"><use href="#ic-right"/></svg></span></div>
+        <b>切换 Pinboard</b><p>在固定看板之间左右移动。</p>
+      </div>
+      <div class="key-cell reveal">
+        <div class="keys"><span class="key"><svg role="img" aria-label="Shift"><use href="#ic-shift"/></svg></span><span class="key">粘贴</span></div>
+        <b>纯文本粘贴</b><p>加按 ⇧，剥掉格式，只留文字本身。</p>
+      </div>
+    </div>
+    <p class="keys-note reveal">修饰键、组合键都可以在设置里重新录制——不习惯默认键位，就换成你的。</p>
+  </div>
+</section>
+
+<!-- 区块 7：规格 -->
+<section class="sec" id="specs" style="padding-top:0">
+  <div class="wrap">
+    <p class="eyebrow reveal">规格</p>
+    <h2 class="sec-title" style="margin-top:20px">
+      <span class="line-mask rise-line"><span>小体积，原生芯</span></span>
+    </h2>
+    <div class="specs-grid">
+      <div>
+        <div class="spec-row reveal"><span class="k">系统要求</span><span class="v">macOS 13 或更高</span></div>
+        <div class="spec-row reveal"><span class="k">技术栈</span><span class="v">原生 Go · MyGo</span></div>
+        <div class="spec-row reveal"><span class="k">原生依赖</span><span class="v">无 cgo</span></div>
+        <div class="spec-row reveal"><span class="k">常驻方式</span><span class="v">菜单栏</span></div>
+      </div>
+      <div>
+        <div class="spec-row reveal"><span class="k">数据存储</span><span class="v">本机 SQLite</span></div>
+        <div class="spec-row reveal"><span class="k">历史保留</span><span class="v">1 天 / 1 周 / 1 月 / 1 年 / 永久</span></div>
+        <div class="spec-row reveal"><span class="k">识别能力</span><span class="v">Vision OCR · 链接预览</span></div>
+        <div class="spec-row reveal"><span class="k">界面语言</span><span class="v">简体中文</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 结尾 CTA -->
+<section class="cta-sec" id="download">
+  <div class="wrap">
+    <div class="terminal">
+      <div class="term-dots"><i></i><i></i><i></i></div>
+      <p class="term-line"><span class="prompt">$</span> <span class="cmd">open -a Arilo</span></p>
+      <p class="term-line"><span class="out">→ 记录每一次复制</span></p>
+      <p class="term-line"><span class="out">→ ⇧⌘V 取回任何一条</span></p>
+      <p class="term-line"><span class="out">→ 数据留在本机，哪儿也不去</span></p>
+      <div class="cta-actions">
+        <a class="btn btn-primary" href="../build/verified/darwin-universal/arilo-0.1.0.dmg" download id="downloadBtn">下载 Arilo</a>
+        <span class="cta-note">适用于 macOS 13 及以上 · Apple silicon 与 Intel</span>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- 页脚 -->
+<footer class="footer">
+  <div class="footer-mark" aria-hidden="true">
+    <img src="arilo-symbol-ink.svg" alt="">
+    Arilo
+  </div>
+  <p class="footer-tag">为 macOS 打造的剪贴板管理器</p>
+  <div class="wrap">
+    <div class="footer-bottom">
+      <span>© 2026 Arilo</span>
+      <div class="links">
+        <a href="#collect">功能</a>
+        <a href="#stack">Stack</a>
+        <a href="#shortcuts">快捷键</a>
+        <a href="#download">下载</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script>
+(function(){
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger);
+
+  // 平滑滚动（只服务动效均匀，不接管滚动）
+  let lenis = null;
+  if (window.Lenis && !reduce) {
+    lenis = new Lenis({ lerp: 0.11 });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(t => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+  }
+  // 锚点跳转走 lenis
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href');
+      if (id.length < 2) return;
+      const el = document.querySelector(id);
+      if (!el) return;
+      e.preventDefault();
+      if (lenis) lenis.scrollTo(el, { offset: -70 });
+      else el.scrollIntoView();
+    });
+  });
+
+  // 导航滚动态
+  const nav = document.getElementById('nav');
+  ScrollTrigger.create({
+    start: 40, onToggle: s => nav.classList.toggle('scrolled', s.isActive)
+  });
+
+  // 带锚点打开时，pin 占位会推后内容位置，初始化完成后重新对位；
+  // 字体与图片落定后再校正一次
+  const fixAnchor = () => {
+    if (location.hash.length < 2) return;
+    const el = document.querySelector(location.hash);
+    if (!el) return;
+    if (lenis) lenis.scrollTo(el, { offset: -70, immediate: true });
+    else el.scrollIntoView();
+  };
+  window.addEventListener('load', () => {
+    ScrollTrigger.refresh();
+    setTimeout(fixAnchor, 60);
+    setTimeout(() => { ScrollTrigger.refresh(); fixAnchor(); }, 500);
+  });
+
+  const mm = gsap.matchMedia();
+  mm.add({ motionOK: '(prefers-reduced-motion: no-preference)' }, () => {
+
+    // 首次进入：标题行从遮罩升起 → 副题 → 按钮 → 卡片带
+    const intro = gsap.timeline({ defaults: { ease: 'power4.out' } });
+    intro
+      .to('.hero .rise-line > span', { y: 0, duration: 1.0, stagger: 0.09 }, 0.1)
+      .to('.hero .reveal', { opacity: 1, y: 0, duration: 0.8, stagger: 0.08 }, 0.35)
+      .from('#stripTrack .card', {
+        y: 90, opacity: 0, rotate: i => (i % 2 ? 5 : -5),
+        duration: 0.9, ease: 'back.out(1.4)', stagger: 0.07,
+        clearProps: 'transform,opacity'
+      }, 0.55)
+      .from('.hero-keys .key', {
+        y: -30, opacity: 0, rotate: -12,
+        duration: 0.7, ease: 'back.out(2.2)', stagger: 0.08
+      }, 0.8);
+
+    // 首屏景深：pin 住，卡片带横向流走，标题缓慢退远
+    const heroST = gsap.timeline({
+      scrollTrigger: {
+        trigger: '.hero', start: 'top top',
+        end: '+=120%', scrub: true, pin: true, anticipatePin: 1
+      }
+    });
+    heroST
+      .to('#stripTrack', { xPercent: -26, ease: 'none' }, 0)
+      .to('.hero-inner', { y: -110, scale: 0.94, opacity: 0.25, ease: 'none' }, 0)
+      .to('.hero-keys', { y: -180, rotate: 8, opacity: 0, ease: 'none' }, 0);
+
+    // 通用：各区块标题行升起 + 内容按内容出场
+    document.querySelectorAll('main .rise-line > span, .stack-sec .rise-line > span').forEach(el => {
+      gsap.to(el, {
+        y: 0, duration: 1.0, ease: 'power4.out',
+        scrollTrigger: { trigger: el.closest('h2') || el, start: 'top 82%', once: true }
+      });
+    });
+    document.querySelectorAll('main .reveal, .stack-sec .reveal, .cta-sec .reveal').forEach(el => {
+      if (el.closest('.hero')) return;
+      gsap.to(el, {
+        opacity: 1, y: 0, duration: 0.9, ease: 'power3.out',
+        scrollTrigger: { trigger: el, start: 'top 86%', once: true }
+      });
+    });
+
+    // 区块 2 的舞台卡片：像纸一样被放到桌上（快起慢收，带一点旋转摆正）
+    gsap.utils.toArray('.stage-card').forEach((card, i) => {
+      gsap.from(card, {
+        y: 110, rotate: i % 2 ? 4 : -4, opacity: 0,
+        duration: 1.0, ease: 'back.out(1.3)', delay: i * 0.08,
+        clearProps: 'transform,opacity',
+        scrollTrigger: { trigger: '.collect-stage', start: 'top 78%', once: true }
+      });
+    });
+
+    // 台账行：沿阅读方向依次展开
+    gsap.utils.toArray('.ledger-row, .spec-row, .privacy-item, .key-cell').forEach((row, i) => {
+      gsap.from(row, {
+        opacity: 0, x: -26, duration: 0.7, ease: 'power3.out',
+        scrollTrigger: { trigger: row, start: 'top 88%', once: true }
+      });
+    });
+
+    // Stack 演示：滚到即播放一次「依次粘贴」
+    const rows = gsap.utils.toArray('#stackRows .stack-row');
+    const counter = document.getElementById('pasteCount');
+    ScrollTrigger.create({
+      trigger: '.palette', start: 'top 72%', once: true,
+      onEnter: () => {
+        const tl = gsap.timeline();
+        rows.forEach((row, i) => {
+          tl.call(() => {
+            rows.forEach(r => r.classList.remove('next'));
+            row.classList.add('next');
+            counter.textContent = '⌘V × ' + (i + 1) + ' · 剩余 ' + (rows.length - i - 1) + ' 项';
+          }, null, i === 0 ? 0.5 : '+=0.85');
+        });
+        tl.call(() => {
+          counter.textContent = '队列已清空 ✓';
+          rows.forEach(r => r.classList.remove('next'));
+        }, null, '+=0.9');
+      }
+    });
+
+    // 结尾终端卡：带重量落下后稳住
+    gsap.from('.terminal', {
+      y: 90, opacity: 0, scale: 0.985,
+      duration: 1.1, ease: 'back.out(1.15)',
+      scrollTrigger: { trigger: '.terminal', start: 'top 84%', once: true }
+    });
+    // 终端行逐行打出
+    gsap.utils.toArray('.term-line').forEach((line, i) => {
+      gsap.from(line, {
+        opacity: 0, x: -14, duration: 0.5, ease: 'power2.out', delay: i * 0.22,
+        scrollTrigger: { trigger: '.terminal', start: 'top 80%', once: true }
+      });
+    });
+
+    // 页脚大字标：从遮罩里浮起
+    gsap.from('.footer-mark', {
+      y: 120, opacity: 0, duration: 1.2, ease: 'power4.out',
+      scrollTrigger: { trigger: '.footer', start: 'top 85%', once: true }
+    });
+  });
+
+  // 减少动态效果：所有内容直接到位（CSS 已处理初始态）
+})();
+</script>
+</body>
+</html>

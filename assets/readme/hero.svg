@@ -33,9 +33,13 @@
       <rect x="1090" y="238" width="52" height="6" rx="3" fill="#303841"/>
     </g>
 
-    <!-- the mark, rising from the strip -->
-    <g transform="translate(1000 128) scale(0.95)">
-      <path fill-rule="evenodd" fill="url(#silver)" d="M 0,-98 C 46,-94 92,-56 108,-6 C 118,28 108,66 76,84 C 52,96 24,90 0,78 C -24,90 -52,96 -76,84 C -108,66 -118,28 -108,-6 C -92,-56 -46,-94 0,-98 Z M 44,6 A 44,44 0 1,0 -44,6 A 44,44 0 1,0 44,6 Z"/>
+    <!-- Arilo Dock vector exported from the Figma master. -->
+    <g transform="translate(896 16) scale(0.234375)">
+
+<rect x="100" y="100" width="824" height="824" rx="200" fill="url(#paint0_linear_5_5)"/>
+<path d="M512.217 261C373.158 261 261 372.939 261 511.995C261 654.305 370.121 762.773 511.783 762.773C537.816 763.207 566.018 763.207 586.411 761.038C590.099 760.604 592.051 759.085 592.051 754.964V628.273C592.051 623.717 590.099 621.548 585.543 621.548H511.783C451.474 621.548 402.011 573.171 402.011 511.995C402.011 451.47 451.257 402.225 511.783 402.225C572.743 402.225 621.772 451.253 621.772 511.995V754.096C621.772 759.302 624.158 761.689 629.799 761.689H755.19C760.831 761.689 763 759.302 763 753.662V513.731C763 373.807 651.276 261 512.217 261Z" fill="url(#paint1_linear_5_5)"/>
+<defs><linearGradient id="paint0_linear_5_5" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse"><stop stop-color="white"/><stop offset="1" stop-color="#F2F1F0"/></linearGradient><linearGradient id="paint1_linear_5_5" x1="512" y1="261" x2="512" y2="763" gradientUnits="userSpaceOnUse"><stop stop-color="#1D1A1A"/><stop offset="1"/></linearGradient></defs>
+
     </g>
 
     <!-- wordmark and value -->

@@ -91,6 +91,9 @@ type Settings struct {
 	Shortcuts Shortcuts `json:"shortcuts"`
 
 	OnboardingDone bool `json:"onboardingDone"`
+	// NoPastePrompt stops asking for Accessibility when a paste can only
+	// copy (the prompt's "不再询问").
+	NoPastePrompt bool `json:"noPastePrompt"`
 	// Tips the user closed in the empty history.
 	DismissedTips []string `json:"dismissedTips"`
 }

@@ -3,6 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
+	"log"
+	"net/url"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -11,6 +15,7 @@ import (
 
 	"arilo/internal/capture"
 	"arilo/internal/l10n"
+	"arilo/internal/macos"
 	"arilo/internal/store"
 )
 
@@ -122,7 +127,7 @@ func (p *panel) appIcon(a store.App) *ui.Bitmap {
 func (p *panel) card(c *ui.Context, i, badge int) {
 	it := p.items[i]
 	pl := pal(c.Theme())
-	selected := i == p.sel
+	selected := p.isPicked(i)
 	bg, icon := p.headerStyle(it)
 	fg := ui.Hex("#FFFFFF")
 	if capture.IsLight(bg) {
@@ -167,14 +172,14 @@ func (p *panel) card(c *ui.Context, i, badge int) {
 		})
 	})
 	if card.DoubleClicked() {
-		p.sel = i
+		p.pickOne(i)
 		p.pasteSelected(false)
 	} else if card.Clicked() {
-		p.sel = i
+		p.clickCard(i, card.ClickModifiers())
 		p.rootH.Focus()
 	}
-	if card.RightClicked() {
-		p.sel = i
+	if card.RightClicked() && !p.isPicked(i) {
+		p.pickOne(i) // a right click on a card outside the selection chooses it alone
 	}
 	card.ContextMenu(func(m *ui.Menu) { p.cardMenu(m, it) })
 }
@@ -324,6 +329,10 @@ func (p *panel) footer(c *ui.Context, it store.Item, badge int) {
 }
 
 func (p *panel) cardMenu(m *ui.Menu, it store.Item) {
+	if p.multi() {
+		p.selectionMenu(m)
+		return
+	}
 	plainable := it.Kind == store.KindText || it.Kind == store.KindLink || it.Kind == store.KindColor
 	if m.Item(l10n.F("general.action.paste-to", p.pasteTargetName())).Shortcut(0, ui.KeyEnter).Chosen() {
 		p.pasteSelected(false)
@@ -336,6 +345,11 @@ func (p *panel) cardMenu(m *ui.Menu, it store.Item) {
 	if m.Item(l10n.T("general.action.copy")).Shortcut(ui.Super, ui.KeyC).Chosen() {
 		p.copySelected(false)
 	}
+	if plainable && (it.Meta.Rich || it.Kind != store.KindText) {
+		if m.Item(l10n.T("general.action.copy-as-plain-text")).Shortcut(ui.Super|ui.Shift|ui.Alt, ui.KeyC).Chosen() {
+			p.copySelected(true)
+		}
+	}
 	switch it.Kind {
 	case store.KindText:
 		if m.Item(l10n.T("general.action.edit")).Shortcut(ui.Super, ui.KeyE).Chosen() {
@@ -345,7 +359,14 @@ func (p *panel) cardMenu(m *ui.Menu, it store.Item) {
 		if m.Item(l10n.T("general.action.open")).Shortcut(ui.Super, ui.KeyO).Chosen() {
 			_ = mygo.Shell.OpenExternal(it.Meta.URL)
 		}
+		p.openWithMenu(m, it.Meta.URL, false)
 	case store.KindFile:
+		if len(it.Meta.Paths) == 1 {
+			if m.Item(l10n.T("general.action.open")).Shortcut(ui.Super, ui.KeyO).Chosen() {
+				_ = mygo.Shell.OpenPath(it.Meta.Paths[0])
+			}
+			p.openWithMenu(m, it.Meta.Paths[0], true)
+		}
 		if m.Item(l10n.T("general.action.reveal-in-finder")).Chosen() && len(it.Meta.Paths) > 0 {
 			mygo.Shell.ShowItemInFolder(it.Meta.Paths[0])
 		}
@@ -358,6 +379,9 @@ func (p *panel) cardMenu(m *ui.Menu, it store.Item) {
 	m.Separator()
 	if m.Item(l10n.T("general.action.rename")).Shortcut(ui.Super, ui.KeyR).Chosen() {
 		p.startRename(it)
+	}
+	if m.Item(l10n.T("general.action.duplicate")).Shortcut(ui.Super, ui.KeyD).Chosen() {
+		p.duplicate(it)
 	}
 	if m.Item(l10n.T("general.action.delete")).Shortcut(0, ui.KeyBackspace).Chosen() {
 		p.delete(it)
@@ -385,6 +409,49 @@ func (p *panel) cardMenu(m *ui.Menu, it store.Item) {
 	m.Separator()
 	if m.Item(l10n.T("general.action.preview")).Shortcut(0, ui.KeySpace).Chosen() {
 		p.a.openPreview(it)
+	}
+	if m.Item(l10n.T("general.action.select-all")).Shortcut(ui.Super, ui.KeyA).Chosen() {
+		p.pickAll()
+	}
+}
+
+// selectionMenu is the menu of several chosen cards: what acts on all.
+func (p *panel) selectionMenu(m *ui.Menu) {
+	n := len(p.selection())
+	m.Item(l10n.F("general.selected-format", fmt.Sprint(n))).Disabled(true)
+	m.Separator()
+	if m.Item(l10n.F("general.action.paste-to", p.pasteTargetName())).Shortcut(0, ui.KeyEnter).Chosen() {
+		p.pasteSelected(false)
+	}
+	if m.Item(l10n.T("general.action.paste-as-plain-text")).Shortcut(ui.Shift, ui.KeyEnter).Chosen() {
+		p.pasteSelected(true)
+	}
+	if m.Item(l10n.T("general.action.copy")).Shortcut(ui.Super, ui.KeyC).Chosen() {
+		p.copySelected(false)
+	}
+	m.Separator()
+	if m.Item(l10n.T("general.action.delete")+"…").Shortcut(0, ui.KeyBackspace).Chosen() {
+		p.deleteSelection()
+	}
+	m.Submenu(l10n.T("general.action.pin"), func(m *ui.Menu) {
+		for _, b := range p.pinboards {
+			if m.Item(b.Name).Chosen() {
+				p.pinSelection(b.ID)
+			}
+		}
+		if len(p.pinboards) > 0 {
+			m.Separator()
+		}
+		if m.Item(l10n.T("general.action.unpin")).Chosen() {
+			p.pinSelection(store.History)
+		}
+	})
+	m.Separator()
+	if m.Item(l10n.T("general.action.select-all")).Shortcut(ui.Super, ui.KeyA).Chosen() {
+		p.pickAll()
+	}
+	if m.Item(l10n.T("general.action.deselect-all")).Chosen() {
+		p.pickNone()
 	}
 }
 
@@ -438,4 +505,46 @@ func timeTick(t, now time.Time) time.Duration {
 		return time.Hour - d%time.Hour + 50*time.Millisecond
 	}
 	return time.Hour
+}
+
+// openWithMenu adds "Open With ▸", the apps that open a file or a URL
+// besides the default one, which Open already is.
+func (p *panel) openWithMenu(m *ui.Menu, target string, file bool) {
+	apps := p.openers(target, file)
+	if len(apps) < 2 {
+		return
+	}
+	m.Submenu(l10n.T("general.action.open-with-menu"), func(m *ui.Menu) {
+		for i, o := range apps {
+			label := o.Name
+			if i == 0 {
+				label = l10n.F("general.action.open-default", o.Name)
+			}
+			if m.Item(label).Chosen() {
+				if !macos.OpenWith(target, file, o.Path) {
+					log.Printf("open %s with %s failed", target, o.Name)
+				}
+				p.hide()
+			}
+		}
+	})
+}
+
+// openers lists the apps of a file or a URL, kept for each: the menu
+// builds again in the frame after a choice.
+func (p *panel) openers(target string, file bool) []macos.Opener {
+	key := target
+	if !file {
+		if u, err := url.Parse(target); err == nil {
+			key = u.Scheme + ":"
+		}
+	} else {
+		key = strings.ToLower(filepath.Ext(target))
+	}
+	if o, ok := p.openerCache[key]; ok {
+		return o
+	}
+	o := macos.OpenersOf(target, file)
+	p.openerCache[key] = o
+	return o
 }

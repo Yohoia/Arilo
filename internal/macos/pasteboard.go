@@ -2,7 +2,23 @@
 
 package macos
 
-import "errors"
+import (
+	"errors"
+	"sync"
+)
+
+// The watcher and paste jobs share AppKit's general pasteboard object.
+// Keep its operations and autorelease pools from overlapping across threads.
+var pasteboardMu sync.Mutex
+
+func enterPasteboard() func() {
+	pasteboardMu.Lock()
+	leave := enter()
+	return func() {
+		leave()
+		pasteboardMu.Unlock()
+	}
+}
 
 // Rep is one representation of a pasteboard item: its type, a UTI such as
 // public.utf8-plain-text, and its bytes.
@@ -40,14 +56,14 @@ func generalPasteboard() id {
 // ChangeCount returns the general pasteboard's change count, which grows
 // with every write by any app. It is cheap: poll it.
 func ChangeCount() int {
-	defer enter()()
+	defer enterPasteboard()()
 	return sendInt(generalPasteboard(), "changeCount")
 }
 
 // Types returns the types the pasteboard offers, of all its items, without
 // reading their data.
 func Types() []string {
-	defer enter()()
+	defer enterPasteboard()()
 	return goStrings(send(generalPasteboard(), "types"))
 }
 
@@ -59,7 +75,7 @@ const MaxRepBytes = 64 << 20
 // representation it offers, and the change count it read them at. Types
 // whose data the source provides lazily are requested now.
 func Read() ([]Item, int) {
-	defer enter()()
+	defer enterPasteboard()()
 	pb := generalPasteboard()
 	count := sendInt(pb, "changeCount")
 	arr := send(pb, "pasteboardItems")
@@ -104,7 +120,7 @@ var ErrWrite = errors.New("macos: the pasteboard refused the items")
 // the new change count, which the caller remembers so that it does not
 // record its own write as a copy.
 func Write(items []Item) (int, error) {
-	defer enter()()
+	defer enterPasteboard()()
 	pb := generalPasteboard()
 	sendInt(pb, "clearContents")
 	objs := make([]id, 0, len(items))

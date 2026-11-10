@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "out": "build",
   "macos": {
+    "icon": "resources/icon.icns",
     "signingIdentity": "Arilo Local Signing",
     "minimumSystemVersion": "13.0",
     "infoPlist": {

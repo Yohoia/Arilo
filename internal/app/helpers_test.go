@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"arilo/internal/macos"
 	"arilo/internal/settings"
 	"arilo/internal/store"
 )
@@ -25,6 +26,8 @@ func testPanel(t *testing.T, items ...store.Item) *panel {
 	a := &arilo{core: c, selfColor: "#E98D2F"}
 	p := &panel{a: a, thumbs: map[int64]*thumb{}, icons: map[string]*ui.Bitmap{}, items: items, loaded: true}
 	p.initHandles()
+	p.openerCache = map[string][]macos.Opener{}
+	p.picked = map[int64]bool{}
 	a.panel = p
 	return p
 }

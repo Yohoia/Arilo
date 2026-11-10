@@ -21,12 +21,11 @@ import (
 // next item, first copied first (or last first), until it is empty. It is
 // read and changed on the main thread.
 type stack struct {
+	stackQueue
 	a      *arilo
 	win    *mygo.Window
-	items  []store.Item
 	thumbs map[int64]*ui.Bitmap
 	stop   func() // stops watching ⌘V
-	gen    int    // a pending swap after a paste
 }
 
 // Geometry of the Stack palette: 264 wide, a 32-point
@@ -53,8 +52,11 @@ func (a *arilo) openStack() {
 	}
 	s := a.stack
 	if s.win == nil {
+		// Saved window state overrides these defaults after the first use.
+		work := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
 		s.win = mygo.NewWindow(mygo.WindowOptions{
 			Title: l10n.T("general.paste-stack"), Width: stackW, Height: stackEmptyH,
+			X: work.X + max(0, work.Width-stackW-24), Y: work.Y + 24,
 			Panel: true, Hidden: true, Frameless: true, Transparent: true, Vibrancy: mygo.VibrancyHUD,
 			CornerRadius: 12, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 			StateKey: "stack",
@@ -69,12 +71,28 @@ func (a *arilo) openStack() {
 		macos.MakeFloatingPalette(s.win.NativeHandle())
 	}
 	a.panel.hide()
-	s.items = s.items[:0]
+	s.reset()
 	s.resize()
-	if s.stop == nil && macos.IsTrusted() {
-		s.stop = macos.WatchPaste(s.pasted)
-	}
 	s.win.ShowInactive()
+	s.refreshAccess()
+}
+
+// refreshAccess also runs after the user returns from System Settings,
+// so a palette opened before authorization need not be reopened.
+func (s *stack) refreshAccess() {
+	if !s.open() {
+		return
+	}
+	if macos.IsTrusted() {
+		if s.stop == nil {
+			s.stop = macos.WatchPaste(s.pasted)
+		}
+	} else if s.stop != nil {
+		s.stop()
+		s.stop = nil
+	}
+	s.resize()
+	s.win.Invalidate()
 }
 
 func (s *stack) close() {
@@ -82,8 +100,7 @@ func (s *stack) close() {
 		s.stop()
 		s.stop = nil
 	}
-	s.items = nil
-	s.gen++
+	s.reset()
 	if s.win != nil {
 		s.win.Hide()
 	}
@@ -107,13 +124,16 @@ func (s *stack) recorded(id int64) {
 	if !s.open() {
 		return
 	}
+	ticket := s.reserve()
 	go func() {
 		it, ok, err := s.a.core.st.Item(context.Background(), id)
 		if err != nil || !ok {
 			return
 		}
 		s.win.Update(func() {
-			s.items = append(s.items, it)
+			if !s.open() || !s.accept(ticket, it) {
+				return
+			}
 			s.resize()
 			if !s.lifo() && len(s.items) > 1 {
 				s.putNext()
@@ -129,16 +149,13 @@ func (s *stack) pasted() {
 	if !s.open() || len(s.items) == 0 || macos.PressedRecently(400*time.Millisecond) {
 		return
 	}
-	s.gen++
-	gen := s.gen
+	ticket := s.items[s.next()].ticket
 	go func() {
 		time.Sleep(160 * time.Millisecond) // the app reads the pasteboard as it handles the key
 		s.win.Update(func() {
-			if gen != s.gen || len(s.items) == 0 {
+			if !s.take(ticket) {
 				return
 			}
-			i := s.next()
-			s.items = append(s.items[:i], s.items[i+1:]...)
 			s.resize()
 			if s.a.core.set.Get().SoundEffects {
 				playSound("Paste")
@@ -152,7 +169,7 @@ func (s *stack) pasted() {
 
 // putNext puts the item to paste next on the clipboard.
 func (s *stack) putNext() {
-	it := s.items[s.next()]
+	it := s.items[s.next()].Item
 	go func() {
 		if err := s.a.core.writeQuiet(context.Background(), it); err != nil {
 			log.Print("stack: ", err)
@@ -160,14 +177,12 @@ func (s *stack) putNext() {
 	}()
 }
 
-func (s *stack) remove(id int64) {
-	wasNext := len(s.items) > 0 && s.items[s.next()].ID == id
-	for i, it := range s.items {
-		if it.ID == id {
-			s.items = append(s.items[:i], s.items[i+1:]...)
-			break
-		}
+func (s *stack) remove(i int) {
+	if i < 0 || i >= len(s.items) {
+		return
 	}
+	wasNext := i == s.next()
+	s.take(s.items[i].ticket)
 	s.resize()
 	if wasNext && len(s.items) > 0 {
 		s.putNext()
@@ -185,9 +200,15 @@ func (s *stack) toggleDirection() {
 
 // resize fits the palette to its rows, keeping its top where it is.
 func (s *stack) resize() {
+	if s.win == nil {
+		return
+	}
 	h := stackEmptyH
 	if n := len(s.items); n > 0 {
 		h = stackTitleH + min(n, stackMaxRow)*stackRowH + 10
+		if !macos.IsTrusted() {
+			h += stackEmptyH - stackTitleH
+		}
 	}
 	b := s.win.Bounds()
 	if b.Height != h {
@@ -197,6 +218,7 @@ func (s *stack) resize() {
 
 func (s *stack) view(c *ui.Context) {
 	t := c.Theme()
+	removeAt := -1
 	if !c.Vibrancy() {
 		c.Root().Background(pal(t).panel)
 	}
@@ -206,6 +228,9 @@ func (s *stack) view(c *ui.Context) {
 			s.empty(c)
 			return
 		}
+		if !macos.IsTrusted() {
+			ui.Box(c).Height(stackEmptyH - stackTitleH).Shrink(0).Children(func() { s.empty(c) })
+		}
 		ui.Scroll(c).Grow(1).Padding(0, 6, 6, 6).Children(func() {
 			ui.Column(c).Gap(0).Children(func() {
 				// The next to paste on top, in the order they paste.
@@ -214,11 +239,18 @@ func (s *stack) view(c *ui.Context) {
 					if s.lifo() {
 						i = len(s.items) - 1 - k
 					}
-					s.row(c, s.items[i], k == 0)
+					if s.row(c, s.items[i].Item, i, k == 0) {
+						removeAt = i
+					}
 				}
 			})
 		})
 	})
+	// Finish building all rows before changing the slice they iterate.
+	if removeAt >= 0 {
+		s.remove(removeAt)
+		c.Invalidate()
+	}
 }
 
 func (s *stack) titleBar(c *ui.Context) {
@@ -281,9 +313,12 @@ func (s *stack) empty(c *ui.Context) {
 	})
 }
 
-func (s *stack) row(c *ui.Context, it store.Item, next bool) {
+func (s *stack) row(c *ui.Context, it store.Item, at int, next bool) bool {
 	t := c.Theme()
-	r := ui.Row(c.Key(it.ID)).Height(stackRowH).Radius(7).PaddingX(8).Gap(8).AlignItems(ui.Center)
+	remove := false
+	// History deduplicates content, but the same item may occur in the
+	// stack several times. Each occurrence needs its own row and removal.
+	r := ui.Row(c.Key(s.items[at].ticket)).Height(stackRowH).Radius(7).PaddingX(8).Gap(8).AlignItems(ui.Center)
 	fg := t.Text
 	if next {
 		r.Background(t.Accent)
@@ -301,10 +336,11 @@ func (s *stack) row(c *ui.Context, it store.Item, next bool) {
 				ui.Row(c).Fill().Center().Children(func() { ui.Icon(c, icClose).FontSize(9).TextColor(fg) })
 			})
 			if x.Clicked() {
-				s.remove(it.ID)
+				remove = true
 			}
 		}
 	})
+	return remove
 }
 
 // icon is a row's picture: an image's thumbnail, or the kind's glyph.

@@ -30,6 +30,7 @@ coverage.*
 *.log
 tmp/
 .cache/
+.oil-ui/
 
 # ===== 编辑器 / IDE =====
 .idea/

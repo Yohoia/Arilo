@@ -4,6 +4,8 @@ import (
 	"context"
 	"image"
 	"log"
+	"slices"
+	"strings"
 
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
@@ -21,6 +23,34 @@ type dragged struct{ ID int64 }
 // it was copied, in the formats MyGo carries across apps.
 func (p *panel) dragData(it store.Item) transfer.Data {
 	p.a.keepPanel = true // the drag leaves the panel, which must stay
+	if sel := p.selection(); len(sel) > 1 && slices.ContainsFunc(sel, func(s store.Item) bool { return s.ID == it.ID }) {
+		return p.dragDataOf(sel)
+	}
+	return p.dragDataOne(it)
+}
+
+// dragDataOf joins textual cards by lines. A selection containing other
+// kinds keeps each card's native formats, in the order of the cards.
+func (p *panel) dragDataOf(its []store.Item) transfer.Data {
+	allText := len(its) > 0
+	for _, it := range its {
+		allText = allText && textual(it)
+	}
+	if allText {
+		texts := make([]string, len(its))
+		for i, it := range its {
+			texts[i] = it.Text
+		}
+		return transfer.TextData(strings.Join(texts, "\n"))
+	}
+	var items []transfer.Item
+	for _, it := range its {
+		items = append(items, p.dragDataOne(it).Items()...)
+	}
+	return transfer.New(items...)
+}
+
+func (p *panel) dragDataOne(it store.Item) transfer.Data {
 	switch it.Kind {
 	case store.KindFile:
 		if d, err := transfer.FileData(it.Meta.Paths...); err == nil {
@@ -95,9 +125,7 @@ func (p *panel) droppedAt(id int64, x, y float32) {
 	}
 	for list, r := range p.tabRect {
 		if r.Contains(x, y) {
-			if it.ListID != list {
-				p.pin(it, list)
-			}
+			p.pinDragged(it, list)
 			return
 		}
 	}
@@ -156,9 +184,21 @@ func (p *panel) tabDrop(c *ui.Context, tab ui.Element, list int64) {
 		}
 	}
 	if d, ok := ui.Drop[dragged](tab); ok {
-		if it, ok := p.itemByID(d.ID); ok && it.ListID != list {
-			p.pin(it, list)
+		if it, ok := p.itemByID(d.ID); ok {
+			p.pinDragged(it, list)
 		}
+	}
+}
+
+// pinDragged pins a dragged card, or all the chosen cards when it is one
+// of them, to a list.
+func (p *panel) pinDragged(it store.Item, list int64) {
+	if p.multi() && slices.ContainsFunc(p.selection(), func(s store.Item) bool { return s.ID == it.ID }) {
+		p.pinSelection(list)
+		return
+	}
+	if it.ListID != list {
+		p.pin(it, list)
 	}
 }
 

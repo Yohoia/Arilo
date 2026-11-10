@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -51,6 +52,34 @@ func TestPasteboardRoundTrip(t *testing.T) {
 	}
 }
 
+func TestPasteboardConcurrentAccess(t *testing.T) {
+	saved, _ := Read()
+	t.Cleanup(func() { _, _ = Write(saved) })
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	for worker := range 8 {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			<-start
+			for range 40 {
+				if worker%2 == 0 {
+					_, err := Write([]Item{{Reps: []Rep{{Type: "public.utf8-plain-text", Data: []byte("Arilo concurrent pasteboard test")}}}})
+					if err != nil {
+						t.Error(err)
+					}
+				} else {
+					Read()
+					Types()
+					ChangeCount()
+				}
+			}
+		}()
+	}
+	close(start)
+	workers.Wait()
+}
+
 func TestFrontmostApp(t *testing.T) {
 	a, ok := FrontmostApp()
 	if !ok || a.PID == 0 {
@@ -64,6 +93,14 @@ func TestFrontmostApp(t *testing.T) {
 		t.Errorf("SelfPID %d, os %d", SelfPID(), os.Getpid())
 	}
 	t.Logf("trusted: %v", IsTrusted())
+	if o := OpenersOf("https://example.com", false); len(o) == 0 || o[0].Path == "" {
+		t.Errorf("no apps open https: %+v", o)
+	} else {
+		t.Logf("https opens in %s (of %d)", o[0].Name, len(o))
+	}
+	if o := OpenersOf("/System/Library/CoreServices/Finder.app/Contents/Info.plist", true); len(o) == 0 {
+		t.Errorf("no apps open a plist")
+	}
 	if id, name, ok := BundleInfo("/System/Library/CoreServices/Finder.app"); !ok || id != "com.apple.finder" || name == "" {
 		t.Errorf("Finder bundle: %q %q %v", id, name, ok)
 	}
@@ -71,8 +108,9 @@ func TestFrontmostApp(t *testing.T) {
 
 func TestRecognizeText(t *testing.T) {
 	img := os.Getenv("ARILO_OCR_IMAGE")
+	fixture := img == ""
 	if img == "" {
-		t.Skip("set ARILO_OCR_IMAGE to an image with text")
+		img = "testdata/ocr.png"
 	}
 	data, err := os.ReadFile(img)
 	if err != nil {
@@ -83,6 +121,9 @@ func TestRecognizeText(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("recognized:\n%s", text)
+	if fixture && strings.Join(strings.Fields(text), " ") != "ARILO OCR 2026" {
+		t.Errorf("recognized %q, want ARILO OCR 2026", text)
+	}
 	png, w, h, ok := ImageToPNG(data)
 	if !ok || w == 0 || h == 0 || !bytes.HasPrefix(png, []byte("\x89PNG")) {
 		t.Errorf("ImageToPNG: %d×%d ok=%v", w, h, ok)

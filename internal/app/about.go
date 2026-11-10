@@ -7,6 +7,13 @@ import (
 	"arilo/internal/l10n"
 )
 
+func appVersion() string {
+	if v := mygo.App.Version(); v != "" {
+		return v
+	}
+	return "0.1.0" // Unpackaged development and UI tests.
+}
+
 func (a *arilo) openAbout() {
 	a.panel.hide()
 	if a.win.about == nil {
@@ -31,7 +38,7 @@ func (a *arilo) aboutView(c *ui.Context) {
 	ui.Column(c).Fill().Padding(36, 24, 24, 24).AlignItems(ui.Center).Gap(6).DragWindow().Children(func() {
 		ui.Image(c, imgAppIconSmall).Size(128, 128)
 		ui.Text(c, "Arilo").FontSize(22).Bold().Margin(6, 0, 0, 0)
-		ui.Text(c, l10n.F("general.version-format", "0.1.0")).FontSize(12).TextColor(t.TextMuted)
+		ui.Text(c, l10n.F("general.version-format", appVersion())).FontSize(12).TextColor(t.TextMuted)
 		ui.Spacer(c)
 		ui.Text(c, "一个用 Go 编写的 macOS 剪贴板管理器，使用 MyGo 构建。").FontSize(11).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})

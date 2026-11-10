@@ -13,12 +13,26 @@ import (
 func (p *panel) toolbar(c *ui.Context) {
 	pl := pal(c.Theme())
 	ui.Row(c).Height(toolbarH).PaddingX(16).Shrink(0).Children(func() {
-		// Left: the paused indicator.
-		ui.Row(c).Width(200).Children(func() {
+		// Left: the paused indicator, and how many cards are chosen.
+		ui.Row(c).Width(200).Gap(8).AlignItems(ui.Center).Children(func() {
 			if paused, until := p.a.core.paused(); paused {
 				pb := iconButton(c, icPause, pausedLabel(until), 13)
 				if pb.Clicked() {
 					p.a.togglePause()
+				}
+			}
+			if label := p.pickedLabel(); label != "" {
+				pl := pal(c.Theme())
+				chip := ui.ButtonBase(c.Key("picked")).Height(24).PaddingX(10).Radius(12).Background(pl.ring).
+					Label(l10n.T("general.action.deselect-all")).Tooltip(l10n.T("general.action.deselect-all"))
+				chip.Children(func() {
+					ui.Row(c).FillHeight().Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(ui.Hex("#FFFFFF"))
+						ui.Icon(c, icClose).FontSize(10).TextColor(ui.Hex("#FFFFFF"))
+					})
+				})
+				if chip.Clicked() {
+					p.pickNone()
 				}
 			}
 		})
@@ -65,6 +79,7 @@ func (p *panel) search(c *ui.Context) {
 					if p.query != "" {
 						k.SetText("")
 						p.query = ""
+						p.pickOne(0)
 						p.reload()
 					} else {
 						p.searching = false
@@ -75,7 +90,7 @@ func (p *panel) search(c *ui.Context) {
 				return false
 			})
 		if in.Changed() {
-			p.sel = 0
+			p.pickOne(0)
 			p.scroll.X = 0
 			p.reload()
 		}
@@ -86,6 +101,7 @@ func (p *panel) search(c *ui.Context) {
 			})
 			if x.Clicked() {
 				p.query = ""
+				p.pickOne(0)
 				p.reload()
 				p.searchH.Focus()
 			}

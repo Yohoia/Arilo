@@ -33,6 +33,7 @@ type arilo struct {
 	selfColor string // header color of items made in Arilo
 
 	stack     *stack
+	osd       *osd
 	running   bool // ready ran: the system's shortcuts, tray and windows exist
 	quitting  bool
 	keepPanel bool // a menu or window of the panel's has the keyboard
@@ -168,9 +169,15 @@ func showWindow(w *mygo.Window) {
 	mygo.App.Focus()
 }
 
-func (a *arilo) pause(d time.Duration) { a.core.pause(d) }
+func (a *arilo) pause(d time.Duration) {
+	a.core.pause(d)
+	a.flashPaused()
+}
 
-func (a *arilo) resume() { a.core.resume() }
+func (a *arilo) resume() {
+	a.core.resume()
+	a.flashResumed()
+}
 
 func (a *arilo) togglePause() {
 	if p, _ := a.core.paused(); p {
@@ -202,18 +209,22 @@ func pausedLabel(until time.Time) string {
 // macOS's prompt, and System Settings at the list to turn it on in.
 func (a *arilo) askAccessibility() {
 	go func() {
-		if macos.AskTrust() {
-			return
-		}
-		_ = mygo.Shell.OpenExternal(macos.AccessibilitySettingsURL)
-		// Notice the permission when the user comes back.
-		for range 120 {
-			time.Sleep(time.Second)
-			if macos.IsTrusted() {
-				break
+		if !macos.AskTrust() {
+			_ = mygo.Shell.OpenExternal(macos.AccessibilitySettingsURL)
+			// Notice the permission when the user comes back.
+			for range 120 {
+				time.Sleep(time.Second)
+				if macos.IsTrusted() {
+					break
+				}
 			}
 		}
-		a.panel.win.Update(a.panel.refreshTips)
+		a.panel.win.Update(func() {
+			a.panel.refreshTips()
+			if a.stack != nil {
+				a.stack.refreshAccess()
+			}
+		})
 	}()
 }
 
@@ -226,6 +237,12 @@ func Main() {
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	mygo.App.OnWindowAllClosed(func() {}) // live in the menu bar
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
+	// Finder reopens the running bundle without starting a second process.
+	mygo.App.OnActivate(func(visible bool) {
+		if !visible && a.running && !a.quitting && a.panel != nil {
+			a.panel.show()
+		}
+	})
 	// Opening Arilo again shows its panel, or with --settings its Settings.
 	mygo.App.OnSecondInstance(func(args []string, _ string) {
 		if a.panel == nil {
@@ -245,5 +262,31 @@ func Main() {
 	mygo.App.WhenReady(a.ready)
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// askToPasteDirectly tells, once a paste could only copy, that pasting
+// into an app needs Accessibility, as Paste asks: the item is on the
+// clipboard already, for the user to paste by hand. It blocks: call it
+// off the main thread.
+func (a *arilo) askToPasteDirectly(app string) {
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Type:          mygo.MessageInfo,
+		Message:       l10n.F("paste-prompt.title", app),
+		Detail:        l10n.T("paste-prompt.text"),
+		Buttons:       []string{l10n.T("paste-prompt.enable"), l10n.T("paste-prompt.copy")},
+		DefaultButton: 0, CancelButton: 1,
+		CheckboxLabel: l10n.T("general.do-not-ask-again"),
+	})
+	if err != nil {
+		return
+	}
+	if res.CheckboxChecked {
+		_ = a.core.set.Update(func(s *settings.Settings) { s.NoPastePrompt = true })
+	}
+	if res.Button == 0 {
+		mygo.RunOnMain(a.askAccessibility)
+	} else {
+		mygo.RunOnMain(a.flashCopied)
 	}
 }
